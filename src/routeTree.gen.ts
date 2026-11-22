@@ -18,6 +18,8 @@ import { Route as JugadoresRouteImport } from './routes/jugadores'
 import { Route as PartidosRouteImport } from './routes/partidos'
 import { Route as TorneosRouteImport } from './routes/torneos'
 import { Route as UsuariosRouteImport } from './routes/usuarios'
+import { Route as EquiposIndexRouteImport } from './routes/equipos.index'
+import { Route as EquiposTeamIdRouteImport } from './routes/equipos.$teamId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,40 +66,55 @@ const UsuariosRoute = UsuariosRouteImport.update({
   path: '/usuarios',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EquiposIndexRoute = EquiposIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => EquiposRoute,
+} as any)
+const EquiposTeamIdRoute = EquiposTeamIdRouteImport.update({
+  id: '/$teamId',
+  path: '/$teamId',
+  getParentRoute: () => EquiposRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/clasificacion': typeof ClasificacionRoute
   '/disciplina': typeof DisciplinaRoute
-  '/equipos': typeof EquiposRoute
+  '/equipos': typeof EquiposRouteWithChildren
   '/estadisticas': typeof EstadisticasRoute
   '/jugadores': typeof JugadoresRoute
   '/partidos': typeof PartidosRoute
   '/torneos': typeof TorneosRoute
   '/usuarios': typeof UsuariosRoute
+  '/equipos/$teamId': typeof EquiposTeamIdRoute
+  '/equipos/': typeof EquiposIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/clasificacion': typeof ClasificacionRoute
   '/disciplina': typeof DisciplinaRoute
-  '/equipos': typeof EquiposRoute
   '/estadisticas': typeof EstadisticasRoute
   '/jugadores': typeof JugadoresRoute
   '/partidos': typeof PartidosRoute
   '/torneos': typeof TorneosRoute
   '/usuarios': typeof UsuariosRoute
+  '/equipos/$teamId': typeof EquiposTeamIdRoute
+  '/equipos': typeof EquiposIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/clasificacion': typeof ClasificacionRoute
   '/disciplina': typeof DisciplinaRoute
-  '/equipos': typeof EquiposRoute
+  '/equipos': typeof EquiposRouteWithChildren
   '/estadisticas': typeof EstadisticasRoute
   '/jugadores': typeof JugadoresRoute
   '/partidos': typeof PartidosRoute
   '/torneos': typeof TorneosRoute
   '/usuarios': typeof UsuariosRoute
+  '/equipos/$teamId': typeof EquiposTeamIdRoute
+  '/equipos/': typeof EquiposIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -111,17 +128,20 @@ export interface FileRouteTypes {
     | '/partidos'
     | '/torneos'
     | '/usuarios'
+    | '/equipos/$teamId'
+    | '/equipos/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/clasificacion'
     | '/disciplina'
-    | '/equipos'
     | '/estadisticas'
     | '/jugadores'
     | '/partidos'
     | '/torneos'
     | '/usuarios'
+    | '/equipos/$teamId'
+    | '/equipos'
   id:
     | '__root__'
     | '/'
@@ -133,13 +153,15 @@ export interface FileRouteTypes {
     | '/partidos'
     | '/torneos'
     | '/usuarios'
+    | '/equipos/$teamId'
+    | '/equipos/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ClasificacionRoute: typeof ClasificacionRoute
   DisciplinaRoute: typeof DisciplinaRoute
-  EquiposRoute: typeof EquiposRoute
+  EquiposRoute: typeof EquiposRouteWithChildren
   EstadisticasRoute: typeof EstadisticasRoute
   JugadoresRoute: typeof JugadoresRoute
   PartidosRoute: typeof PartidosRoute
@@ -212,14 +234,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UsuariosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/equipos/': {
+      id: '/equipos/'
+      path: '/'
+      fullPath: '/equipos/'
+      preLoaderRoute: typeof EquiposIndexRouteImport
+      parentRoute: typeof EquiposRoute
+    }
+    '/equipos/$teamId': {
+      id: '/equipos/$teamId'
+      path: '/$teamId'
+      fullPath: '/equipos/$teamId'
+      preLoaderRoute: typeof EquiposTeamIdRouteImport
+      parentRoute: typeof EquiposRoute
+    }
   }
 }
+
+interface EquiposRouteChildren {
+  EquiposTeamIdRoute: typeof EquiposTeamIdRoute
+  EquiposIndexRoute: typeof EquiposIndexRoute
+}
+
+const EquiposRouteChildren: EquiposRouteChildren = {
+  EquiposTeamIdRoute: EquiposTeamIdRoute,
+  EquiposIndexRoute: EquiposIndexRoute,
+}
+
+const EquiposRouteWithChildren =
+  EquiposRoute._addFileChildren(EquiposRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ClasificacionRoute: ClasificacionRoute,
   DisciplinaRoute: DisciplinaRoute,
-  EquiposRoute: EquiposRoute,
+  EquiposRoute: EquiposRouteWithChildren,
   EstadisticasRoute: EstadisticasRoute,
   JugadoresRoute: JugadoresRoute,
   PartidosRoute: PartidosRoute,

@@ -17,7 +17,7 @@ import { teamStatusOptions } from "./TeamStatusBadge";
 const empty: TeamInput = { name: "", coach: "", description: "", color: "#35E66B", status: "activo" };
 const presets = ["#35E66B", "#7949E8", "#3BA7F5", "#F5A524", "#EF4444", "#F2D544", "#E5E7EB"];
 
-export function TeamFormDialog({ open, onOpenChange, team, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; team?: TeamRecord; onSaved?: (t: TeamRecord) => void }) {
+export function TeamFormDialog({ open, onOpenChange, team, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; team?: TeamRecord | undefined; onSaved?: (t: TeamRecord) => void }) {
   const { createTeam, updateTeam } = useTeams();
   const [form, setForm] = useState<TeamInput>(empty);
   const [errors, setErrors] = useState<TeamErrors>({});
@@ -35,8 +35,8 @@ export function TeamFormDialog({ open, onOpenChange, team, onSaved }: { open: bo
 
   const onFile = (file?: File) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) return toast.error("El archivo debe ser una imagen.");
-    if (file.size > 1024 * 1024) return toast.error("La imagen no puede superar 1 MB.");
+    if (!file.type.startsWith("image/")) { toast.error("El archivo debe ser una imagen."); return; }
+    if (file.size > 1024 * 1024) { toast.error("La imagen no puede superar 1 MB."); return; }
     const reader = new FileReader();
     reader.onload = () => set("crestUrl", String(reader.result));
     reader.readAsDataURL(file);
@@ -107,7 +107,7 @@ export function TeamFormDialog({ open, onOpenChange, team, onSaved }: { open: bo
   );
 }
 
-function Field({ label, error, htmlFor, children }: { label: string; error?: string; htmlFor?: string; children: React.ReactNode }) {
+function Field({ label, error, htmlFor, children }: { label: string; error?: string | undefined; htmlFor?: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={htmlFor} className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</Label>

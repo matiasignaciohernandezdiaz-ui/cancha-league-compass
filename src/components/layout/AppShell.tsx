@@ -2,9 +2,12 @@ import type { ReactNode } from "react";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { Topbar } from "./Topbar";
+import { Toaster } from "@/components/ui/sonner";
+import { TeamsProvider } from "@/features/teams/store";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
+    <TeamsProvider>
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
         <AppSidebar />
@@ -14,5 +17,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </SidebarInset>
       </div>
     </SidebarProvider>
+    <Toaster richColors position="top-right" />
+    </TeamsProvider>
   );
 }

@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-interface CrestTeam { short: string; color: string; crestUrl?: string; name?: string }
+interface CrestTeam { short: string; color: string; crestUrl?: string | undefined; name?: string | undefined }
 export function TeamCrest({ team, size = "md" }: { team: CrestTeam; size?: "sm" | "md" | "lg" | "xl" }) {
   const s = { sm: "h-7 w-7 text-[10px]", md: "h-10 w-10 text-xs", lg: "h-14 w-14 text-sm", xl: "h-24 w-24 text-2xl rounded-2xl" }[size];
   if (team.crestUrl)

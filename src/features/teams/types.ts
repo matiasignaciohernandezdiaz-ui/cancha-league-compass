@@ -8,7 +8,7 @@ export interface TeamRecord {
   coach: string;
   description: string;
   color: string;      // color CSS (hex u oklch)
-  crestUrl?: string;  // imagen del escudo (data URL local; URL de la API en el futuro)
+  crestUrl?: string | undefined; // imagen del escudo (data URL local; URL de la API en el futuro)
   status: TeamStatus;
   createdAt: string;  // ISO yyyy-mm-dd
 }
