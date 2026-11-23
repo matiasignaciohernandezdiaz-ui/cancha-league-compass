@@ -8,14 +8,33 @@ export const norm = (s: string) =>
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "");
 
+/** Edad cumplida en una fecha (ambas ISO yyyy-mm-dd). NaN si la fecha no es válida. */
+export function ageOn(birthDate: string, today: string): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDate);
+  const t = /^(\d{4})-(\d{2})-(\d{2})$/.exec(today);
+  if (!m || !t || Number.isNaN(new Date(birthDate + "T12:00:00").getTime())) return NaN;
+  const age = Number(t[1]) - Number(m[1]);
+  return t[2]! + t[3]! < m[2]! + m[3]! ? age - 1 : age;
+}
+
 export function validatePlayer(
   p: Omit<Player, "id">,
   all: Player[],
   editingId?: string,
+  today?: string,
 ): Errors<Player> {
   const e: Errors<Player> = {};
   if (!p.firstName.trim()) e.firstName = "El nombre es obligatorio.";
+  else if (p.firstName.trim().length > 40) e.firstName = "Máximo 40 caracteres.";
   if (!p.lastName.trim()) e.lastName = "El apellido es obligatorio.";
+  else if (p.lastName.trim().length > 40) e.lastName = "Máximo 40 caracteres.";
+  if (p.nationality.trim().length > 40) e.nationality = "Máximo 40 caracteres.";
+  if (p.birthDate) {
+    const age = ageOn(p.birthDate, today ?? new Date().toISOString().slice(0, 10));
+    if (Number.isNaN(age)) e.birthDate = "Fecha no válida.";
+    else if (age < 5) e.birthDate = "La fecha de nacimiento no es válida (edad mínima 5 años).";
+    else if (age > 80) e.birthDate = "Revisa la fecha de nacimiento.";
+  }
   if (!p.teamId) e.teamId = "Selecciona un equipo.";
   if (!Number.isInteger(p.number) || p.number < 1 || p.number > 99)
     e.number = "El número debe estar entre 1 y 99.";

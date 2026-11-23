@@ -144,7 +144,12 @@ export function TeamProfile({ teamId }: { teamId: string }) {
           ) : (
             <div className="grid gap-2 sm:grid-cols-2">
               {roster.map((p) => (
-                <div key={p.id} className="flex items-center gap-3 rounded-xl bg-surface/50 p-3">
+                <Link
+                  key={p.id}
+                  to="/jugadores/$playerId"
+                  params={{ playerId: p.id }}
+                  className="flex items-center gap-3 rounded-xl bg-surface/50 p-3"
+                >
                   <span className="grid h-10 w-10 place-items-center rounded-lg bg-background font-display text-lg font-extrabold text-primary">
                     {p.number}
                   </span>
@@ -160,7 +165,7 @@ export function TeamProfile({ teamId }: { teamId: string }) {
                     </span>{" "}
                     goles
                   </span>
-                </div>
+                </Link>
               ))}
             </div>
           )}

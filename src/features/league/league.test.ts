@@ -41,6 +41,7 @@ const player: Omit<Player, "id"> = {
   position: "DEL",
   number: 9,
   birthDate: "",
+  nationality: "",
   status: "activo",
   stats: { matches: 0, goals: 0, assists: 0, yellow: 0, red: 0 },
 };

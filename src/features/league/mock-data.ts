@@ -295,6 +295,18 @@ const positions: Position[] = [
   "DEL",
   "DEL",
 ];
+const nationalities = [
+  "Chile",
+  "Chile",
+  "Argentina",
+  "Chile",
+  "Perú",
+  "Chile",
+  "Colombia",
+  "Chile",
+  "Venezuela",
+  "Uruguay",
+];
 const ROSTER_SIZE = 14;
 const scorerOrder = [9, 10, 5, 9, 6, 10, 7, 9, 8, 1]; // índices de plantilla: delanteros primero
 
@@ -315,6 +327,7 @@ const players: Player[] = initialTeams.flatMap((t, teamIndex) => {
     while (used.has(number)) number = (number % 99) + 1; // dorsal único por equipo
     used.add(number);
     const pj = rec?.pj ?? 0;
+    const red = i === 7 && seed % 2 === 0 ? 1 : 0;
     return {
       id: seedId(PLAYER, teamIndex * ROSTER_SIZE + i + 1),
       firstName: first[(i + seed * 3) % first.length]!,
@@ -323,13 +336,15 @@ const players: Player[] = initialTeams.flatMap((t, teamIndex) => {
       position: positions[i % positions.length]!,
       number,
       birthDate: `${1990 + ((i * 3) % 14)}-0${(i % 9) + 1}-1${i % 9}`,
-      status: i === 4 ? "lesionado" : "activo",
+      nationality: nationalities[(i * 3 + seed) % nationalities.length]!,
+      // Expulsado en la última fecha → suspendido (coherente con su tarjeta roja).
+      status: i === 4 ? "lesionado" : red ? "suspendido" : "activo",
       stats: {
         matches: i === 4 ? Math.max(0, pj - 2) : pj,
         goals: goals[i]!,
         assists: assists[i]!,
         yellow: (i + seed) % 4 === 0 ? 1 : 0,
-        red: i === 7 && seed % 2 === 0 ? 1 : 0,
+        red,
       },
     };
   });

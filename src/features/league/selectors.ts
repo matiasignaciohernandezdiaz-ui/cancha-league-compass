@@ -1,7 +1,7 @@
 // Lecturas derivadas de los datos de la liga (funciones puras, sin estado).
 // Todo número que muestra la app sale de aquí para que Dashboard, Equipos y Clasificación coincidan.
 import { computeStandings, type StandingRow } from "@/features/standings/compute";
-import type { Match, Player, TeamRecord, Tournament } from "./types";
+import type { Match, Player, PlayerStatus, Position, TeamRecord, Tournament } from "./types";
 
 export interface LeagueData {
   teams: TeamRecord[];
@@ -16,6 +16,45 @@ const byDateAsc = (a: Match, b: Match) => (a.date + a.time).localeCompare(b.date
 
 export const rosterOf = (players: Player[], teamId: string) =>
   players.filter((p) => p.teamId === teamId).sort((a, b) => a.number - b.number);
+
+export const fullName = (p: Pick<Player, "firstName" | "lastName">) =>
+  `${p.firstName} ${p.lastName}`;
+const fold = (s: string) =>
+  s
+    .toLocaleLowerCase("es")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "");
+
+export interface PlayerFilter {
+  q: string;
+  teamId: string | "todos";
+  position: Position | "todas";
+  status: PlayerStatus | "todos";
+}
+
+/** Búsqueda por nombre (sin tildes) y filtros; ordena por apellido. */
+export function filterPlayers(players: Player[], f: PlayerFilter) {
+  const q = fold(f.q.trim());
+  return players
+    .filter(
+      (p) =>
+        (f.teamId === "todos" || p.teamId === f.teamId) &&
+        (f.position === "todas" || p.position === f.position) &&
+        (f.status === "todos" || p.status === f.status) &&
+        (!q || fold(fullName(p)).includes(q)),
+    )
+    .sort(
+      (a, b) =>
+        a.lastName.localeCompare(b.lastName, "es") || a.firstName.localeCompare(b.firstName, "es"),
+    );
+}
+
+/** Partidos de un equipo, del más reciente al más antiguo. */
+export const teamMatches = (matches: Match[], teamId: string) =>
+  matches
+    .filter((m) => m.homeId === teamId || m.awayId === teamId)
+    .sort(byDateAsc)
+    .reverse();
 
 /** Rendimiento acumulado de un equipo en todos sus partidos finalizados. */
 export function teamRecord(teams: TeamRecord[], matches: Match[], teamId: string): StandingRow {

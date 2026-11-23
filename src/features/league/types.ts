@@ -32,8 +32,9 @@ export interface Player {
   teamId: string;
   position: Position;
   number: number;
-  birthDate: string;
-  photoUrl?: string | undefined;
+  birthDate: string; // ISO yyyy-mm-dd, opcional ("")
+  nationality: string;
+  photoUrl?: string | undefined; // data URL local; URL de la API en el futuro
   status: PlayerStatus;
   stats: PlayerStats;
 }
