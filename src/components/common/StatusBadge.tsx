@@ -1,9 +1,10 @@
-import type { MatchStatus } from "@/data/mock";
+import type { MatchStatus } from "@/features/league/types";
 import { cn } from "@/lib/utils";
 const map: Record<MatchStatus, { label: string; cls: string }> = {
   programado: { label: "Programado", cls: "bg-secondary/20 text-secondary" },
   "en-vivo": { label: "En vivo", cls: "bg-destructive/20 text-destructive" },
   finalizado: { label: "Finalizado", cls: "bg-primary/15 text-primary" },
+  suspendido: { label: "Suspendido", cls: "bg-warning/15 text-warning" },
 };
 export function StatusBadge({ status }: { status: MatchStatus }) {
   const m = map[status];

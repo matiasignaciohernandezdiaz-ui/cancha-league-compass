@@ -6,22 +6,16 @@ import { Panel } from "@/components/common/Panel";
 import { StatCard } from "@/components/common/StatCard";
 import { TeamCrest } from "@/components/common/TeamCrest";
 import { Goal, Swords, Handshake, ThumbsDown } from "lucide-react";
-import { useTeams } from "../store";
-import { rosterFor, statsFor } from "../mock-data";
+import { useLeague } from "@/features/league/store";
+import { rosterOf, teamRecord } from "@/features/league/selectors";
+import { positionLabel } from "@/features/league/types";
 import { TeamStatusBadge } from "./TeamStatusBadge";
 import { formatLongDate } from "./TeamCard";
 import { TeamFormDialog } from "./TeamFormDialog";
 import { DeleteTeamDialog } from "./DeleteTeamDialog";
 
-const posLabel = {
-  POR: "Portero",
-  DEF: "Defensa",
-  MED: "Mediocampista",
-  DEL: "Delantero",
-} as const;
-
 export function TeamProfile({ teamId }: { teamId: string }) {
-  const { getTeam } = useTeams();
+  const { getTeam, teams, players, matches } = useLeague();
   const navigate = useNavigate();
   const team = getTeam(teamId);
   const [editOpen, setEditOpen] = useState(false);
@@ -41,8 +35,8 @@ export function TeamProfile({ teamId }: { teamId: string }) {
       </div>
     );
 
-  const s = statsFor(team.id);
-  const roster = rosterFor(team.id);
+  const s = teamRecord(teams, matches, team.id);
+  const roster = rosterOf(players, team.id);
   const dg = s.gf - s.gc;
 
   return (
@@ -155,12 +149,14 @@ export function TeamProfile({ teamId }: { teamId: string }) {
                     {p.number}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{p.name}</p>
-                    <p className="text-xs text-muted-foreground">{posLabel[p.position]}</p>
+                    <p className="truncate text-sm font-semibold">
+                      {p.firstName} {p.lastName}
+                    </p>
+                    <p className="text-xs text-muted-foreground">{positionLabel[p.position]}</p>
                   </div>
                   <span className="text-xs text-muted-foreground">
                     <span className="font-display text-base font-bold text-foreground">
-                      {p.goals}
+                      {p.stats.goals}
                     </span>{" "}
                     goles
                   </span>

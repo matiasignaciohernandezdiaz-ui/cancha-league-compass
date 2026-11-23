@@ -1,17 +1,102 @@
-// DATOS DE DEMOSTRACIÓN — se reemplazarán por la API REST. No hay persistencia en servidor.
-import { initialTeams, rosterFor } from "@/features/teams/mock-data";
-import type { Match, Player, Season, Tournament } from "./types";
+// DATOS DE DEMOSTRACIÓN — única semilla de la app. Se reemplazará por la API REST.
+// No hay persistencia en servidor. Los id son GUID fijos para que el modelo sea idéntico al de SQL Server.
+import { computeStandings } from "@/features/standings/compute";
+import type { Match, Player, Position, Season, TeamRecord, Tournament } from "./types";
+
+/** GUID fijo y legible: tipo de entidad + correlativo. */
+const seedId = (kind: number, n: number) =>
+  `${kind.toString(16).padStart(8, "0")}-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
+const TEAM = 1,
+  PLAYER = 2,
+  SEASON = 3,
+  TOURNAMENT = 4,
+  MATCH = 5;
+
+const T = {
+  halcones: seedId(TEAM, 1),
+  andes: seedId(TEAM, 2),
+  cordillera: seedId(TEAM, 3),
+  pacifico: seedId(TEAM, 4),
+  unionSur: seedId(TEAM, 5),
+  estrella: seedId(TEAM, 6),
+};
+
+export const initialTeams: TeamRecord[] = [
+  {
+    id: T.halcones,
+    name: "Halcones FC",
+    short: "HAL",
+    color: "oklch(0.82 0.21 147)",
+    coach: "Rodrigo Fuentes",
+    description: "Campeón del Clausura 2025. Juego ofensivo y presión alta.",
+    createdAt: "2019-03-12",
+    status: "activo",
+  },
+  {
+    id: T.andes,
+    name: "Deportivo Andes",
+    short: "AND",
+    color: "oklch(0.55 0.21 290)",
+    coach: "Marcela Rojas",
+    description: "Club de barrio con fuerte cantera juvenil.",
+    createdAt: "2020-07-01",
+    status: "activo",
+  },
+  {
+    id: T.cordillera,
+    name: "Real Cordillera",
+    short: "COR",
+    color: "oklch(0.7 0.15 230)",
+    coach: "Andrés Muñoz",
+    description: "Equipo histórico de la liga, fundado por exjugadores universitarios.",
+    createdAt: "2018-01-20",
+    status: "activo",
+  },
+  {
+    id: T.pacifico,
+    name: "Atlético Pacífico",
+    short: "PAC",
+    color: "oklch(0.75 0.16 60)",
+    coach: "Felipe Soto",
+    description: "Equipo de la zona costera, sólido en defensa.",
+    createdAt: "2021-04-15",
+    status: "activo",
+  },
+  {
+    id: T.unionSur,
+    name: "Unión Sur",
+    short: "UNS",
+    color: "oklch(0.65 0.2 25)",
+    coach: "Camila Vera",
+    description: "En reconstrucción tras cambio de cuerpo técnico.",
+    createdAt: "2022-02-08",
+    status: "suspendido",
+  },
+  {
+    id: T.estrella,
+    name: "Club Estrella",
+    short: "EST",
+    color: "oklch(0.85 0.15 95)",
+    coach: "Jorge Pizarro",
+    description: "El equipo más joven de la liga.",
+    createdAt: "2023-09-30",
+    status: "activo",
+  },
+];
+
+const S2025 = seedId(SEASON, 1),
+  S2026 = seedId(SEASON, 2);
 
 export const initialSeasons: Season[] = [
   {
-    id: "s2025",
+    id: S2025,
     name: "Temporada 2025",
     startDate: "2025-03-01",
     endDate: "2025-12-15",
     status: "finalizada",
   },
   {
-    id: "s2026",
+    id: S2026,
     name: "Temporada 2026",
     startDate: "2026-03-01",
     endDate: "2026-12-20",
@@ -19,113 +104,83 @@ export const initialSeasons: Season[] = [
   },
 ];
 
-const ids = initialTeams.map((t) => t.id);
+const allTeamIds = initialTeams.map((t) => t.id);
+const APERTURA = seedId(TOURNAMENT, 1),
+  COPA = seedId(TOURNAMENT, 2);
 
 export const initialTournaments: Tournament[] = [
   {
-    id: "tr1",
+    id: APERTURA,
     name: "Apertura 2026",
     description: "Torneo de liga todos contra todos, una rueda.",
-    seasonId: "s2026",
+    seasonId: S2026,
     format: "liga",
     startDate: "2026-09-05",
     endDate: "2026-12-12",
     status: "en-curso",
-    teamIds: ids,
+    teamIds: allTeamIds,
   },
   {
-    id: "tr2",
+    id: COPA,
     name: "Copa Vecinal",
     description: "Copa de eliminación directa entre clubes del sector.",
-    seasonId: "s2026",
+    seasonId: S2026,
     format: "copa",
     startDate: "2026-10-10",
     endDate: "2026-12-19",
     status: "en-curso",
-    teamIds: ["t1", "t2", "t3", "t6"],
+    teamIds: [T.halcones, T.andes, T.cordillera, T.estrella],
   },
   {
-    id: "tr3",
+    id: seedId(TOURNAMENT, 3),
     name: "Clausura 2025",
     description: "Segundo torneo de la temporada 2025.",
-    seasonId: "s2025",
+    seasonId: S2025,
     format: "liga",
     startDate: "2025-08-01",
     endDate: "2025-12-10",
     status: "finalizado",
-    teamIds: ids,
+    teamIds: allTeamIds,
   },
   {
-    id: "tr4",
+    id: seedId(TOURNAMENT, 4),
     name: "Torneo de Verano",
     description: "Torneo corto de pretemporada.",
-    seasonId: "s2026",
+    seasonId: S2026,
     format: "copa",
     startDate: "2027-01-08",
     endDate: "2027-02-20",
     status: "inscripciones",
-    teamIds: ["t1", "t4"],
+    teamIds: [T.halcones, T.pacifico],
   },
 ];
 
-const players: Player[] = initialTeams.flatMap((t) =>
-  rosterFor(t.id).map((r, i) => {
-    const [firstName = "", lastName = ""] = r.name.split(" ");
-    return {
-      id: r.id,
-      firstName,
-      lastName,
-      teamId: t.id,
-      position: r.position,
-      number: r.number,
-      birthDate: `${1990 + ((i * 3) % 14)}-0${(i % 9) + 1}-1${i % 9}`,
-      status: i === 4 ? "lesionado" : "activo",
-      stats: {
-        matches: 6 + (i % 5),
-        goals: r.goals,
-        assists: (i * 2) % 5,
-        yellow: i % 3,
-        red: i === 7 ? 1 : 0,
-      },
-    };
-  }),
-);
-// Evita números repetidos dentro de un equipo (los datos generados podían chocar).
-for (const tid of ids) {
-  const used = new Set<number>();
-  for (const p of players.filter((x) => x.teamId === tid)) {
-    while (used.has(p.number)) p.number = (p.number % 99) + 1;
-    used.add(p.number);
-  }
-}
-export const initialPlayers = players;
-
 // Apertura: todos contra todos (5 fechas). Fechas 1-4 jugadas, fecha 5 programada.
-const pairsByRound = [
+const pairsByRound: [string, string][][] = [
   [
-    ["t1", "t6"],
-    ["t2", "t5"],
-    ["t3", "t4"],
+    [T.halcones, T.estrella],
+    [T.andes, T.unionSur],
+    [T.cordillera, T.pacifico],
   ],
   [
-    ["t6", "t4"],
-    ["t5", "t3"],
-    ["t1", "t2"],
+    [T.estrella, T.pacifico],
+    [T.unionSur, T.cordillera],
+    [T.halcones, T.andes],
   ],
   [
-    ["t2", "t6"],
-    ["t3", "t1"],
-    ["t4", "t5"],
+    [T.andes, T.estrella],
+    [T.cordillera, T.halcones],
+    [T.pacifico, T.unionSur],
   ],
   [
-    ["t6", "t5"],
-    ["t1", "t4"],
-    ["t2", "t3"],
+    [T.estrella, T.unionSur],
+    [T.halcones, T.pacifico],
+    [T.andes, T.cordillera],
   ],
   [
-    ["t3", "t6"],
-    ["t4", "t2"],
-    ["t5", "t1"],
+    [T.cordillera, T.estrella],
+    [T.pacifico, T.andes],
+    [T.unionSur, T.halcones],
   ],
 ];
 const scores = [
@@ -151,11 +206,11 @@ export const initialMatches: Match[] = [
       const k = r * 3 + i,
         s = scores[k];
       return {
-        id: `m${k + 1}`,
-        tournamentId: "tr1",
+        id: seedId(MATCH, k + 1),
+        tournamentId: APERTURA,
         round: r + 1,
-        homeId: h!,
-        awayId: a!,
+        homeId: h,
+        awayId: a,
         date: roundDate[r]!,
         time: ["11:00", "16:00", "18:30"][i]!,
         venue: venues[i]!,
@@ -166,25 +221,118 @@ export const initialMatches: Match[] = [
     }),
   ),
   {
-    id: "m16",
-    tournamentId: "tr2",
+    id: seedId(MATCH, 16),
+    tournamentId: COPA,
     round: 1,
-    homeId: "t1",
-    awayId: "t3",
+    homeId: T.halcones,
+    awayId: T.cordillera,
     date: "2026-11-25",
     time: "20:00",
     venue: "Complejo Norte",
     status: "programado",
   },
   {
-    id: "m17",
-    tournamentId: "tr2",
+    id: seedId(MATCH, 17),
+    tournamentId: COPA,
     round: 1,
-    homeId: "t2",
-    awayId: "t6",
+    homeId: T.andes,
+    awayId: T.estrella,
     date: "2026-11-26",
     time: "20:00",
     venue: "Cancha Municipal 2",
     status: "programado",
   },
 ];
+
+// Plantillas deterministas. Los goles de cada equipo se reparten entre sus jugadores para que
+// coincidan con los marcadores (hasta que existan eventos de partido, Etapa 6).
+const first = [
+  "Matías",
+  "Javier",
+  "Tomás",
+  "Diego",
+  "Benjamín",
+  "Lucas",
+  "Nicolás",
+  "Vicente",
+  "Felipe",
+  "Ignacio",
+  "Cristóbal",
+  "Sebastián",
+  "Martín",
+  "Joaquín",
+  "Agustín",
+  "Bastián",
+];
+const last = [
+  "Leiva",
+  "Cortés",
+  "Herrera",
+  "Navarro",
+  "Rojas",
+  "Muñoz",
+  "Soto",
+  "Contreras",
+  "Silva",
+  "Morales",
+  "Reyes",
+  "Fuentes",
+  "Castro",
+  "Vargas",
+  "Pino",
+  "Tapia",
+];
+const positions: Position[] = [
+  "POR",
+  "DEF",
+  "DEF",
+  "DEF",
+  "DEF",
+  "MED",
+  "MED",
+  "MED",
+  "MED",
+  "DEL",
+  "DEL",
+];
+const ROSTER_SIZE = 14;
+const scorerOrder = [9, 10, 5, 9, 6, 10, 7, 9, 8, 1]; // índices de plantilla: delanteros primero
+
+const records = computeStandings(allTeamIds, initialMatches);
+
+const players: Player[] = initialTeams.flatMap((t, teamIndex) => {
+  const seed = teamIndex + 1;
+  const rec = records.find((r) => r.teamId === t.id);
+  const goals = new Array<number>(ROSTER_SIZE).fill(0);
+  const assists = new Array<number>(ROSTER_SIZE).fill(0);
+  for (let g = 0; g < (rec?.gf ?? 0); g++) {
+    goals[scorerOrder[(g + seed) % scorerOrder.length]!]!++;
+    assists[scorerOrder[(g + seed + 3) % scorerOrder.length]!]!++;
+  }
+  const used = new Set<number>();
+  return Array.from({ length: ROSTER_SIZE }, (_, i): Player => {
+    let number = i === 0 ? 1 : ((i * 7 + seed) % 29) + 2;
+    while (used.has(number)) number = (number % 99) + 1; // dorsal único por equipo
+    used.add(number);
+    const pj = rec?.pj ?? 0;
+    return {
+      id: seedId(PLAYER, teamIndex * ROSTER_SIZE + i + 1),
+      firstName: first[(i + seed * 3) % first.length]!,
+      lastName: last[(i * 5 + seed) % last.length]!,
+      teamId: t.id,
+      position: positions[i % positions.length]!,
+      number,
+      birthDate: `${1990 + ((i * 3) % 14)}-0${(i % 9) + 1}-1${i % 9}`,
+      status: i === 4 ? "lesionado" : "activo",
+      stats: {
+        matches: i === 4 ? Math.max(0, pj - 2) : pj,
+        goals: goals[i]!,
+        assists: assists[i]!,
+        yellow: (i + seed) % 4 === 0 ? 1 : 0,
+        red: i === 7 && seed % 2 === 0 ? 1 : 0,
+      },
+    };
+  });
+});
+
+export const initialPlayers = players;

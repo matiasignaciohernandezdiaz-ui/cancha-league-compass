@@ -1,17 +1,65 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { initialMatches, initialPlayers, initialSeasons, initialTournaments } from "./mock-data";
-import type { Match, Player, Result, Season, Tournament } from "./types";
+import { shortCode, validateTeam } from "@/features/teams/validation";
+import {
+  initialMatches,
+  initialPlayers,
+  initialSeasons,
+  initialTeams,
+  initialTournaments,
+} from "./mock-data";
+import { removeTeam } from "./selectors";
+import type { Match, Player, Result, Season, TeamInput, TeamRecord, Tournament } from "./types";
 import { validateMatch, validatePlayer, validateSeason, validateTournament } from "./validation";
 
-// Estado compartido en memoria (se pierde al recargar). Cada acción es el punto donde irá la llamada REST.
+// Estado compartido único de la liga, en memoria (se pierde al recargar).
+// Cada acción es el punto donde irá la llamada REST a la API ASP.NET Core.
 const uid = () => crypto.randomUUID();
 const hasErrors = (e: object) => Object.keys(e).length > 0;
 
 function useLeagueState() {
+  const [teams, setTeams] = useState<TeamRecord[]>(initialTeams);
   const [players, setPlayers] = useState<Player[]>(initialPlayers);
   const [seasons, setSeasons] = useState<Season[]>(initialSeasons);
   const [tournaments, setTournaments] = useState<Tournament[]>(initialTournaments);
   const [matches, setMatches] = useState<Match[]>(initialMatches);
+
+  const createTeam = (input: TeamInput): Result<TeamRecord> => {
+    const errors = validateTeam(input, teams);
+    if (hasErrors(errors)) return { ok: false, errors };
+    const item: TeamRecord = {
+      ...input,
+      name: input.name.trim(),
+      coach: input.coach.trim(),
+      id: uid(),
+      short: shortCode(input.name),
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    setTeams((p) => [item, ...p]);
+    return { ok: true, item };
+  };
+  const updateTeam = (id: string, input: TeamInput): Result<TeamRecord> => {
+    const current = teams.find((t) => t.id === id);
+    if (!current) return { ok: false, errors: { name: "El equipo ya no existe." } };
+    const errors = validateTeam(input, teams, id);
+    if (hasErrors(errors)) return { ok: false, errors };
+    const item: TeamRecord = {
+      ...current,
+      ...input,
+      name: input.name.trim(),
+      coach: input.coach.trim(),
+      short: current.name === input.name.trim() ? current.short : shortCode(input.name),
+    };
+    setTeams((p) => p.map((t) => (t.id === id ? item : t)));
+    return { ok: true, item };
+  };
+  /** Borra el equipo junto a sus jugadores y partidos, y lo retira de los torneos. */
+  const deleteTeam = (id: string) => {
+    const next = removeTeam({ teams, players, tournaments, matches }, id);
+    setTeams(next.teams);
+    setPlayers(next.players);
+    setTournaments(next.tournaments);
+    setMatches(next.matches);
+  };
 
   const savePlayer = (input: Omit<Player, "id">, id?: string): Result<Player> => {
     const errors = validatePlayer(input, players, id);
@@ -65,10 +113,15 @@ function useLeagueState() {
     );
 
   return {
+    teams,
     players,
     seasons,
     tournaments,
     matches,
+    getTeam: (id: string) => teams.find((t) => t.id === id),
+    createTeam,
+    updateTeam,
+    deleteTeam,
     savePlayer,
     saveSeason,
     saveTournament,

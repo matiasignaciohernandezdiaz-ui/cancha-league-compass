@@ -1,13 +1,7 @@
+import { norm } from "@/features/league/validation";
 import type { TeamInput, TeamRecord } from "./types";
 
 export type TeamErrors = Partial<Record<keyof TeamInput, string>>;
-
-const norm = (s: string) =>
-  s
-    .trim()
-    .toLocaleLowerCase("es")
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "");
 
 export function validateTeam(
   input: TeamInput,

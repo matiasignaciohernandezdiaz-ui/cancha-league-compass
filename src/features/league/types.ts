@@ -1,5 +1,20 @@
 // Modelos compartidos de la liga. Alineados con los futuros DTO de la API ASP.NET Core / SQL Server.
 // Las relaciones se guardan solo por id (teamId, seasonId, tournamentId) para no duplicar datos.
+// Todos los id son GUID (uniqueidentifier en SQL Server).
+
+export type TeamStatus = "activo" | "inactivo" | "suspendido";
+export interface TeamRecord {
+  id: string;
+  name: string;
+  short: string;
+  coach: string;
+  description: string;
+  color: string; // color CSS (hex u oklch)
+  crestUrl?: string | undefined; // imagen del escudo (data URL local; URL de la API en el futuro)
+  status: TeamStatus;
+  createdAt: string; // ISO yyyy-mm-dd
+}
+export type TeamInput = Omit<TeamRecord, "id" | "createdAt" | "short">;
 
 export type Position = "POR" | "DEF" | "MED" | "DEL";
 export type PlayerStatus = "activo" | "lesionado" | "suspendido";

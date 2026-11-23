@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/select";
 import { PageHeader } from "@/components/common/PageHeader";
 import { TeamCrest } from "@/components/common/TeamCrest";
-import { useTeams } from "../store";
-import { rosterFor } from "../mock-data";
+import { useLeague } from "@/features/league/store";
+import { rosterOf } from "@/features/league/selectors";
 import type { TeamRecord, TeamStatus } from "../types";
 import { TeamCard, formatLongDate } from "./TeamCard";
 import { TeamFormDialog } from "./TeamFormDialog";
@@ -21,7 +21,7 @@ import { DeleteTeamDialog } from "./DeleteTeamDialog";
 import { TeamStatusBadge, teamStatusOptions } from "./TeamStatusBadge";
 
 export function TeamsList() {
-  const { teams } = useTeams();
+  const { teams, players } = useLeague();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<TeamStatus | "todos">("todos");
   const [view, setView] = useState<"grid" | "table">("grid");
@@ -170,7 +170,9 @@ export function TeamsList() {
                     </div>
                   </td>
                   <td className="p-4 text-muted-foreground">{t.coach || "—"}</td>
-                  <td className="p-4 font-display text-lg font-bold">{rosterFor(t.id).length}</td>
+                  <td className="p-4 font-display text-lg font-bold">
+                    {rosterOf(players, t.id).length}
+                  </td>
                   <td className="p-4 text-muted-foreground">{formatLongDate(t.createdAt)}</td>
                   <td className="p-4">
                     <TeamStatusBadge status={t.status} />

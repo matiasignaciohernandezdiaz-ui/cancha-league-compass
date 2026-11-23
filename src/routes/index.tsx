@@ -8,7 +8,14 @@ import { ActivityChart } from "@/components/dashboard/ActivityChart";
 import { MatchRow } from "@/components/dashboard/MatchRow";
 import { StandingsPreview } from "@/components/dashboard/StandingsPreview";
 import { TopScorers } from "@/components/dashboard/TopScorers";
-import { dashboardStats, matches } from "@/data/mock";
+import { useLeague } from "@/features/league/store";
+import {
+  currentRound,
+  dashboardSummary,
+  mainTournament,
+  recentResults,
+  upcomingMatches,
+} from "@/features/league/selectors";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -29,8 +36,16 @@ export const Route = createFileRoute("/")({
 });
 
 function Dashboard() {
-  const upcoming = matches.filter((m) => m.status !== "finalizado");
-  const results = matches.filter((m) => m.status === "finalizado");
+  const league = useLeague();
+  const stats = dashboardSummary(league);
+  const upcoming = upcomingMatches(league.matches, 4);
+  const results = recentResults(league.matches, 3);
+  const main = mainTournament(league.tournaments);
+  const round = main ? currentRound(main, league.matches) : undefined;
+  const summary = main ? ` ${round ? `Fecha ${round} del ` : ""}Torneo ${main.name}.` : "";
+  const empty = (text: string) => (
+    <p className="py-10 text-center text-sm text-muted-foreground">{text}</p>
+  );
   return (
     <div className="mx-auto max-w-7xl">
       <div className="relative mb-6 overflow-hidden rounded-3xl border border-border bg-hero p-6 md:p-8">
@@ -39,7 +54,7 @@ function Dashboard() {
           <PageHeader
             eyebrow="Liga Amateur Metropolitana"
             title="Panel principal"
-            description="Todo lo que pasa en tu liga, en un vistazo. Fecha 11 del Torneo Apertura 2026."
+            description={`Todo lo que pasa en tu liga, en un vistazo.${summary}`}
             actions={
               <>
                 <Button asChild variant="outline" className="rounded-xl border-border bg-card/60">
@@ -61,27 +76,27 @@ function Dashboard() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           label="Equipos"
-          value={dashboardStats.teams}
-          delta="+1 esta temporada"
+          value={stats.teams}
+          delta={`${stats.activeTeams} activos`}
           icon={Shield}
         />
         <StatCard
           label="Jugadores registrados"
-          value={dashboardStats.players}
-          delta="+8 este mes"
+          value={stats.players}
+          delta={`En ${stats.teams} equipos`}
           icon={Users}
           tone="secondary"
         />
         <StatCard
           label="Torneos activos"
-          value={dashboardStats.activeTournaments}
-          delta="Apertura · Copa Vecinal"
+          value={stats.activeTournaments}
+          delta={stats.activeTournamentNames.join(" · ") || "Sin torneos en curso"}
           icon={Trophy}
         />
         <StatCard
           label="Partidos disputados"
-          value={dashboardStats.matchesPlayed}
-          delta="174 goles anotados"
+          value={stats.matchesPlayed}
+          delta={`${stats.goals} goles anotados`}
           icon={CalendarDays}
           tone="secondary"
         />
@@ -131,16 +146,16 @@ function Dashboard() {
           }
         >
           <div className="space-y-3">
-            {upcoming.map((m) => (
-              <MatchRow key={m.id} match={m} />
-            ))}
+            {upcoming.length
+              ? upcoming.map((m) => <MatchRow key={m.id} match={m} />)
+              : empty("No hay partidos programados.")}
           </div>
         </Panel>
         <Panel title="Últimos resultados">
           <div className="space-y-3">
-            {results.map((m) => (
-              <MatchRow key={m.id} match={m} />
-            ))}
+            {results.length
+              ? results.map((m) => <MatchRow key={m.id} match={m} />)
+              : empty("Aún no hay resultados.")}
           </div>
         </Panel>
         <Panel

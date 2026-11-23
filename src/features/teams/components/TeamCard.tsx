@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { CalendarDays, Eye, Pencil, Trash2, User, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TeamCrest } from "@/components/common/TeamCrest";
-import { rosterFor } from "../mock-data";
+import { useLeague } from "@/features/league/store";
+import { rosterOf } from "@/features/league/selectors";
 import type { TeamRecord } from "../types";
 import { TeamStatusBadge } from "./TeamStatusBadge";
 
@@ -22,6 +23,7 @@ export function TeamCard({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const { players } = useLeague();
   return (
     <article className="group relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-card transition-all hover:-translate-y-0.5 hover:border-primary/30">
       <div className="absolute inset-x-0 top-0 h-1" style={{ background: team.color }} />
@@ -44,7 +46,7 @@ export function TeamCard({
             <Users className="h-3 w-3" />
             Jugadores
           </p>
-          <p className="font-display text-lg font-bold">{rosterFor(team.id).length}</p>
+          <p className="font-display text-lg font-bold">{rosterOf(players, team.id).length}</p>
         </div>
         <div className="rounded-lg bg-surface/60 px-3 py-2">
           <p className="flex items-center gap-1 text-muted-foreground">

@@ -87,10 +87,10 @@ export function TeamFormDialog({
       return;
     }
     toast.success(team ? "Equipo actualizado" : "Equipo registrado", {
-      description: res.team.name,
+      description: res.item.name,
     });
     onOpenChange(false);
-    onSaved?.(res.team);
+    onSaved?.(res.item);
   };
 
   const preview = {

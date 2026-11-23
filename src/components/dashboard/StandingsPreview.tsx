@@ -1,11 +1,20 @@
-import { points, standings, teamById } from "@/data/mock";
 import { TeamCrest } from "@/components/common/TeamCrest";
+import { useLeague } from "@/features/league/store";
+import { mainTournament, standingsFor } from "@/features/league/selectors";
 
 export function StandingsPreview() {
+  const { tournaments, matches, getTeam } = useLeague();
+  const tournament = mainTournament(tournaments);
+  const rows = tournament ? standingsFor(tournament, matches).slice(0, 5) : [];
+  if (rows.length === 0)
+    return (
+      <p className="py-10 text-center text-sm text-muted-foreground">No hay un torneo en curso.</p>
+    );
   return (
     <div className="space-y-1.5">
-      {standings.slice(0, 5).map((s, i) => {
-        const t = teamById(s.teamId);
+      {rows.map((s, i) => {
+        const t = getTeam(s.teamId);
+        if (!t) return null;
         return (
           <div
             key={s.teamId}
@@ -19,7 +28,7 @@ export function StandingsPreview() {
             <TeamCrest team={t} size="sm" />
             <span className="flex-1 truncate text-sm font-medium">{t.name}</span>
             <span className="text-xs text-muted-foreground">{s.pj} PJ</span>
-            <span className="w-8 text-right font-display text-lg font-extrabold">{points(s)}</span>
+            <span className="w-8 text-right font-display text-lg font-extrabold">{s.pts}</span>
           </div>
         );
       })}

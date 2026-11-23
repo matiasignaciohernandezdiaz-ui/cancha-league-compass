@@ -1,6 +1,7 @@
 import type { Errors, Match, Player, Season, Tournament } from "./types";
 
-const norm = (s: string) =>
+/** Compara nombres sin mayúsculas, espacios extremos ni tildes. */
+export const norm = (s: string) =>
   s
     .trim()
     .toLocaleLowerCase("es")

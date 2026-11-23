@@ -12,11 +12,16 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { useLeague } from "@/features/league/store";
+import { currentRound, mainTournament, totalRounds } from "@/features/league/selectors";
 import { navGroups } from "./nav-items";
 import { Logo } from "./Logo";
 
 export function AppSidebar() {
   const { state, setOpenMobile } = useSidebar();
+  const { tournaments, matches } = useLeague();
+  const main = mainTournament(tournaments);
+  const round = main ? currentRound(main, matches) : undefined;
   const collapsed = state === "collapsed";
   const path = useRouterState({ select: (r) => r.location.pathname });
 
@@ -57,11 +62,15 @@ export function AppSidebar() {
         ))}
       </SidebarContent>
       <SidebarFooter className="p-3">
-        {!collapsed && (
+        {!collapsed && main && (
           <div className="rounded-xl bg-hero border border-border p-3">
             <p className="text-xs text-muted-foreground">Temporada</p>
-            <p className="font-display text-lg font-bold">Apertura 2026</p>
-            <p className="text-xs text-primary">Fecha 11 de 15</p>
+            <p className="font-display text-lg font-bold">{main.name}</p>
+            {round !== undefined && (
+              <p className="text-xs text-primary">
+                Fecha {round} de {totalRounds(main, matches)}
+              </p>
+            )}
           </div>
         )}
       </SidebarFooter>
