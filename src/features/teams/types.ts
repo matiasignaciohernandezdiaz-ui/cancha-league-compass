@@ -7,13 +7,26 @@ export interface TeamRecord {
   short: string;
   coach: string;
   description: string;
-  color: string;      // color CSS (hex u oklch)
+  color: string; // color CSS (hex u oklch)
   crestUrl?: string | undefined; // imagen del escudo (data URL local; URL de la API en el futuro)
   status: TeamStatus;
-  createdAt: string;  // ISO yyyy-mm-dd
+  createdAt: string; // ISO yyyy-mm-dd
 }
 
 export type TeamInput = Omit<TeamRecord, "id" | "createdAt" | "short">;
 
-export interface RosterPlayer { id: string; name: string; position: "POR" | "DEF" | "MED" | "DEL"; number: number; goals: number; }
-export interface TeamRecordStats { pj: number; g: number; e: number; p: number; gf: number; gc: number; }
+export interface RosterPlayer {
+  id: string;
+  name: string;
+  position: "POR" | "DEF" | "MED" | "DEL";
+  number: number;
+  goals: number;
+}
+export interface TeamRecordStats {
+  pj: number;
+  g: number;
+  e: number;
+  p: number;
+  gf: number;
+  gc: number;
+}

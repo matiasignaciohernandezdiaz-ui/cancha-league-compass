@@ -18,8 +18,15 @@ export const Route = createFileRoute("/partidos")({
 function Page() {
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader eyebrow="CANCHAPRO AI" title="Partidos" description="Calendario de encuentros y marcadores." />
-      <ModulePlaceholder icon={CalendarDays} items={['Calendario', 'Fecha y horario', 'Marcadores', 'Estado del partido']} />
+      <PageHeader
+        eyebrow="CANCHAPRO AI"
+        title="Partidos"
+        description="Calendario de encuentros y marcadores."
+      />
+      <ModulePlaceholder
+        icon={CalendarDays}
+        items={["Calendario", "Fecha y horario", "Marcadores", "Estado del partido"]}
+      />
     </div>
   );
 }

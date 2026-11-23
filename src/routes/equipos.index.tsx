@@ -7,7 +7,10 @@ export const Route = createFileRoute("/equipos/")({
       { title: "Equipos · CANCHAPRO AI" },
       { name: "description", content: "Registra, edita y administra los equipos de tu liga." },
       { property: "og:title", content: "Equipos · CANCHAPRO AI" },
-      { property: "og:description", content: "Registra, edita y administra los equipos de tu liga." },
+      {
+        property: "og:description",
+        content: "Registra, edita y administra los equipos de tu liga.",
+      },
     ],
   }),
   component: TeamsList,

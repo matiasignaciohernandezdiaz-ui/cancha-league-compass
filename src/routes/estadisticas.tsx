@@ -18,8 +18,20 @@ export const Route = createFileRoute("/estadisticas")({
 function Page() {
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader eyebrow="CANCHAPRO AI" title="Estadísticas" description="Rendimiento de equipos y jugadores." />
-      <ModulePlaceholder icon={BarChart3} items={['Rendimiento de equipos', 'Goleadores', 'Estadísticas individuales', 'Gráficos comparativos']} />
+      <PageHeader
+        eyebrow="CANCHAPRO AI"
+        title="Estadísticas"
+        description="Rendimiento de equipos y jugadores."
+      />
+      <ModulePlaceholder
+        icon={BarChart3}
+        items={[
+          "Rendimiento de equipos",
+          "Goleadores",
+          "Estadísticas individuales",
+          "Gráficos comparativos",
+        ]}
+      />
     </div>
   );
 }

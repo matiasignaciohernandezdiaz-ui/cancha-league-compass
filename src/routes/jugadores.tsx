@@ -18,8 +18,21 @@ export const Route = createFileRoute("/jugadores")({
 function Page() {
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader eyebrow="CANCHAPRO AI" title="Jugadores" description="Plantillas, perfiles y rendimiento individual." />
-      <ModulePlaceholder icon={Users} items={['Fotografía o avatar', 'Equipo y posición', 'Número de camiseta', 'Estadísticas básicas', 'Perfil individual']} />
+      <PageHeader
+        eyebrow="CANCHAPRO AI"
+        title="Jugadores"
+        description="Plantillas, perfiles y rendimiento individual."
+      />
+      <ModulePlaceholder
+        icon={Users}
+        items={[
+          "Fotografía o avatar",
+          "Equipo y posición",
+          "Número de camiseta",
+          "Estadísticas básicas",
+          "Perfil individual",
+        ]}
+      />
     </div>
   );
 }

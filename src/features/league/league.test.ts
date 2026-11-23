@@ -3,7 +3,19 @@ import { computeStandings } from "@/features/standings/compute";
 import { validateMatch, validatePlayer, validateTournament } from "./validation";
 import type { Match, Player, Tournament } from "./types";
 
-const m = (h: string, a: string, hg: number, ag: number): Match => ({ id: h + a, tournamentId: "x", round: 1, homeId: h, awayId: a, date: "2026-01-01", time: "10:00", venue: "", status: "finalizado", homeGoals: hg, awayGoals: ag });
+const m = (h: string, a: string, hg: number, ag: number): Match => ({
+  id: h + a,
+  tournamentId: "x",
+  round: 1,
+  homeId: h,
+  awayId: a,
+  date: "2026-01-01",
+  time: "10:00",
+  venue: "",
+  status: "finalizado",
+  homeGoals: hg,
+  awayGoals: ag,
+});
 
 describe("computeStandings", () => {
   it("gives 3 points for a win and 1 for a draw", () => {
@@ -22,21 +34,57 @@ describe("computeStandings", () => {
   });
 });
 
-const player: Omit<Player, "id"> = { firstName: "A", lastName: "B", teamId: "t1", position: "DEL", number: 9, birthDate: "", status: "activo", stats: { matches: 0, goals: 0, assists: 0, yellow: 0, red: 0 } };
+const player: Omit<Player, "id"> = {
+  firstName: "A",
+  lastName: "B",
+  teamId: "t1",
+  position: "DEL",
+  number: 9,
+  birthDate: "",
+  status: "activo",
+  stats: { matches: 0, goals: 0, assists: 0, yellow: 0, red: 0 },
+};
 
 describe("validations", () => {
   it("rejects a shirt number already used in the same team", () => {
-    expect(validatePlayer(player, [{ ...player, id: "p1" }]).number).toBe("Ese número ya está ocupado en el equipo.");
+    expect(validatePlayer(player, [{ ...player, id: "p1" }]).number).toBe(
+      "Ese número ya está ocupado en el equipo.",
+    );
   });
   it("allows the same number in a different team", () => {
     expect(validatePlayer(player, [{ ...player, id: "p1", teamId: "t2" }]).number).toBeUndefined();
   });
   it("rejects a match between the same team", () => {
-    const t: Tournament = { id: "x", name: "T", description: "", seasonId: "s", format: "liga", startDate: "2026-01-01", endDate: "2026-02-01", status: "en-curso", teamIds: ["a", "b"] };
-    expect(validateMatch({ ...m("a", "a", 0, 0) }, t).awayId).toBe("Local y visitante deben ser equipos distintos.");
+    const t: Tournament = {
+      id: "x",
+      name: "T",
+      description: "",
+      seasonId: "s",
+      format: "liga",
+      startDate: "2026-01-01",
+      endDate: "2026-02-01",
+      status: "en-curso",
+      teamIds: ["a", "b"],
+    };
+    expect(validateMatch({ ...m("a", "a", 0, 0) }, t).awayId).toBe(
+      "Local y visitante deben ser equipos distintos.",
+    );
   });
   it("rejects a tournament that ends before it starts", () => {
-    expect(validateTournament({ name: "T", description: "", seasonId: "s", format: "liga", startDate: "2026-05-01", endDate: "2026-04-01", status: "borrador", teamIds: [] }, []).endDate)
-      .toBe("La fecha de término debe ser posterior al inicio.");
+    expect(
+      validateTournament(
+        {
+          name: "T",
+          description: "",
+          seasonId: "s",
+          format: "liga",
+          startDate: "2026-05-01",
+          endDate: "2026-04-01",
+          status: "borrador",
+          teamIds: [],
+        },
+        [],
+      ).endDate,
+    ).toBe("La fecha de término debe ser posterior al inicio.");
   });
 });

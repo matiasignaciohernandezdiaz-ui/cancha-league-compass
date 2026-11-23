@@ -18,8 +18,21 @@ export const Route = createFileRoute("/disciplina")({
 function Page() {
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader eyebrow="CANCHAPRO AI" title="Disciplina" description="Tarjetas, sanciones y multas." />
-      <ModulePlaceholder icon={ShieldAlert} items={['Tarjetas amarillas', 'Tarjetas rojas', 'Sanciones', 'Multas', 'Historial disciplinario']} />
+      <PageHeader
+        eyebrow="CANCHAPRO AI"
+        title="Disciplina"
+        description="Tarjetas, sanciones y multas."
+      />
+      <ModulePlaceholder
+        icon={ShieldAlert}
+        items={[
+          "Tarjetas amarillas",
+          "Tarjetas rojas",
+          "Sanciones",
+          "Multas",
+          "Historial disciplinario",
+        ]}
+      />
     </div>
   );
 }

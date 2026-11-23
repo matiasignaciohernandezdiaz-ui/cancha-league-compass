@@ -16,7 +16,12 @@ function useLeagueState() {
   const savePlayer = (input: Omit<Player, "id">, id?: string): Result<Player> => {
     const errors = validatePlayer(input, players, id);
     if (hasErrors(errors)) return { ok: false, errors };
-    const item: Player = { ...input, firstName: input.firstName.trim(), lastName: input.lastName.trim(), id: id ?? uid() };
+    const item: Player = {
+      ...input,
+      firstName: input.firstName.trim(),
+      lastName: input.lastName.trim(),
+      id: id ?? uid(),
+    };
     setPlayers((p) => (id ? p.map((x) => (x.id === id ? item : x)) : [item, ...p]));
     return { ok: true, item };
   };
@@ -35,7 +40,10 @@ function useLeagueState() {
     return { ok: true, item };
   };
   const saveMatch = (input: Omit<Match, "id">, id?: string): Result<Match> => {
-    const errors = validateMatch(input, tournaments.find((t) => t.id === input.tournamentId));
+    const errors = validateMatch(
+      input,
+      tournaments.find((t) => t.id === input.tournamentId),
+    );
     if (hasErrors(errors)) return { ok: false, errors };
     const item: Match = { ...input, id: id ?? uid() };
     setMatches((p) => (id ? p.map((x) => (x.id === id ? item : x)) : [...p, item]));
@@ -43,15 +51,35 @@ function useLeagueState() {
   };
 
   const toggleInscription = (tournamentId: string, teamId: string) =>
-    setTournaments((p) => p.map((t) => t.id !== tournamentId ? t
-      : { ...t, teamIds: t.teamIds.includes(teamId) ? t.teamIds.filter((x) => x !== teamId) : [...t.teamIds, teamId] }));
+    setTournaments((p) =>
+      p.map((t) =>
+        t.id !== tournamentId
+          ? t
+          : {
+              ...t,
+              teamIds: t.teamIds.includes(teamId)
+                ? t.teamIds.filter((x) => x !== teamId)
+                : [...t.teamIds, teamId],
+            },
+      ),
+    );
 
   return {
-    players, seasons, tournaments, matches,
-    savePlayer, saveSeason, saveTournament, saveMatch, toggleInscription,
+    players,
+    seasons,
+    tournaments,
+    matches,
+    savePlayer,
+    saveSeason,
+    saveTournament,
+    saveMatch,
+    toggleInscription,
     deletePlayer: (id: string) => setPlayers((p) => p.filter((x) => x.id !== id)),
     deleteSeason: (id: string) => setSeasons((p) => p.filter((x) => x.id !== id)),
-    deleteTournament: (id: string) => { setTournaments((p) => p.filter((x) => x.id !== id)); setMatches((p) => p.filter((m) => m.tournamentId !== id)); },
+    deleteTournament: (id: string) => {
+      setTournaments((p) => p.filter((x) => x.id !== id));
+      setMatches((p) => p.filter((m) => m.tournamentId !== id));
+    },
     deleteMatch: (id: string) => setMatches((p) => p.filter((x) => x.id !== id)),
   };
 }
@@ -73,8 +101,11 @@ export function useLeague() {
 /** Utilidades de lectura relacional. */
 export function useLookups() {
   const { seasons, tournaments } = useLeague();
-  return useMemo(() => ({
-    season: (id: string) => seasons.find((s) => s.id === id),
-    tournament: (id: string) => tournaments.find((t) => t.id === id),
-  }), [seasons, tournaments]);
+  return useMemo(
+    () => ({
+      season: (id: string) => seasons.find((s) => s.id === id),
+      tournament: (id: string) => tournaments.find((t) => t.id === id),
+    }),
+    [seasons, tournaments],
+  );
 }

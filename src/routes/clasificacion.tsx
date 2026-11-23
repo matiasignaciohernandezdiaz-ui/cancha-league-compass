@@ -18,8 +18,15 @@ export const Route = createFileRoute("/clasificacion")({
 function Page() {
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader eyebrow="CANCHAPRO AI" title="Clasificación" description="Tabla de posiciones actualizada." />
-      <ModulePlaceholder icon={ListOrdered} items={['PJ · G · E · P', 'Goles a favor y en contra', 'Diferencia de goles', 'Puntos']} />
+      <PageHeader
+        eyebrow="CANCHAPRO AI"
+        title="Clasificación"
+        description="Tabla de posiciones actualizada."
+      />
+      <ModulePlaceholder
+        icon={ListOrdered}
+        items={["PJ · G · E · P", "Goles a favor y en contra", "Diferencia de goles", "Puntos"]}
+      />
     </div>
   );
 }

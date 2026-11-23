@@ -18,8 +18,15 @@ export const Route = createFileRoute("/usuarios")({
 function Page() {
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader eyebrow="CANCHAPRO AI" title="Usuarios" description="Cuentas, roles y permisos." />
-      <ModulePlaceholder icon={UserCog} items={['Administración de usuarios', 'Roles y permisos', 'Perfil de usuario']} />
+      <PageHeader
+        eyebrow="CANCHAPRO AI"
+        title="Usuarios"
+        description="Cuentas, roles y permisos."
+      />
+      <ModulePlaceholder
+        icon={UserCog}
+        items={["Administración de usuarios", "Roles y permisos", "Perfil de usuario"]}
+      />
     </div>
   );
 }

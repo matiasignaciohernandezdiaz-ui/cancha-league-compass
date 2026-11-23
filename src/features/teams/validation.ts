@@ -2,9 +2,18 @@ import type { TeamInput, TeamRecord } from "./types";
 
 export type TeamErrors = Partial<Record<keyof TeamInput, string>>;
 
-const norm = (s: string) => s.trim().toLocaleLowerCase("es").normalize("NFD").replace(/\p{Diacritic}/gu, "");
+const norm = (s: string) =>
+  s
+    .trim()
+    .toLocaleLowerCase("es")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "");
 
-export function validateTeam(input: TeamInput, existing: TeamRecord[], editingId?: string): TeamErrors {
+export function validateTeam(
+  input: TeamInput,
+  existing: TeamRecord[],
+  editingId?: string,
+): TeamErrors {
   const errors: TeamErrors = {};
   const name = input.name.trim();
   if (!name) errors.name = "El nombre del equipo es obligatorio.";
@@ -18,7 +27,17 @@ export function validateTeam(input: TeamInput, existing: TeamRecord[], editingId
 }
 
 export function shortCode(name: string) {
-  const words = name.trim().split(/\s+/).filter((w) => !/^(fc|cd|club|de|del|la|el)$/i.test(w));
-  const base = (words.length > 1 ? words.map((w) => w[0]).join("") : (words[0] ?? name)).toUpperCase();
-  return base.normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/[^A-Z0-9]/g, "").slice(0, 3).padEnd(3, "X");
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((w) => !/^(fc|cd|club|de|del|la|el)$/i.test(w));
+  const base = (
+    words.length > 1 ? words.map((w) => w[0]).join("") : (words[0] ?? name)
+  ).toUpperCase();
+  return base
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 3)
+    .padEnd(3, "X");
 }
