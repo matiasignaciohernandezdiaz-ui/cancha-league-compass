@@ -4,10 +4,12 @@ import { AppSidebar } from "./AppSidebar";
 import { Topbar } from "./Topbar";
 import { Toaster } from "@/components/ui/sonner";
 import { TeamsProvider } from "@/features/teams/store";
+import { LeagueProvider } from "@/features/league/store";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <TeamsProvider>
+    <LeagueProvider>
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
         <AppSidebar />
@@ -18,6 +20,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
     </SidebarProvider>
     <Toaster richColors position="top-right" />
+    </LeagueProvider>
     </TeamsProvider>
   );
 }
