@@ -28,7 +28,13 @@ import { TournamentStandings } from "@/features/standings/TournamentStandings";
 import { MatchLink } from "@/features/matches/components/MatchLink";
 import { MatchFormDialog } from "@/features/matches/components/MatchFormDialog";
 import { useLeague, useLookups } from "@/features/league/store";
-import { rosterOf, tournamentMatches, tournamentStats } from "@/features/league/selectors";
+import {
+  rosterOf,
+  tournamentMatches,
+  tournamentScorers,
+  tournamentStats,
+} from "@/features/league/selectors";
+import { LeaderList } from "@/features/stats/LeaderList";
 import { championOf } from "@/features/league/fixtures";
 import { roundLabel } from "@/features/league/match-rules";
 import { GroupsEditor } from "./GroupsEditor";
@@ -246,6 +252,12 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
                 }
               />
             </dl>
+          </Panel>
+          <Panel title="Goleadores">
+            <LeaderList
+              rows={tournamentScorers(players, matches, league.events, t.id, 5)}
+              empty="Aún no hay goles en partidos finalizados."
+            />
           </Panel>
         </div>
 

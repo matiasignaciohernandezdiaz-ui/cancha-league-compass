@@ -201,6 +201,84 @@ export function topScorers(players: Player[], matches: Match[], events: MatchEve
     .slice(0, n);
 }
 
+export interface StatsScope {
+  tournamentId: string | "todos";
+  seasonId: string | "todas";
+}
+
+/** Partidos dentro del alcance (torneo y/o temporada). Base de todas las estadísticas filtradas. */
+export function scopeMatches(matches: Match[], tournaments: Tournament[], s: StatsScope) {
+  return matches.filter((m) => {
+    if (s.tournamentId !== "todos" && m.tournamentId !== s.tournamentId) return false;
+    if (s.seasonId === "todas") return true;
+    return tournaments.find((t) => t.id === m.tournamentId)?.seasonId === s.seasonId;
+  });
+}
+
+/** Eventos de partidos finalizados dentro de un conjunto de partidos. */
+export const eventsOfFinished = (matches: Match[], events: MatchEvent[]) => {
+  const ids = new Set(matches.filter((m) => m.status === "finalizado").map((m) => m.id));
+  return events.filter((e) => ids.has(e.matchId));
+};
+
+export type PlayerStatKey = keyof PlayerStats;
+
+/** Ranking de jugadores por una estadística (solo valores > 0), desempate por apellido. */
+export function leaders(
+  players: Player[],
+  stats: Map<string, PlayerStats>,
+  key: PlayerStatKey,
+  n: number,
+) {
+  return players
+    .map((player) => ({ player, value: statsOf(stats, player.id)[key] }))
+    .filter((x) => x.value > 0)
+    .sort((a, b) => b.value - a.value || a.player.lastName.localeCompare(b.player.lastName, "es"))
+    .slice(0, n);
+}
+
+/** Goleadores de un torneo (eventos de sus partidos finalizados). */
+export const tournamentScorers = (
+  players: Player[],
+  matches: Match[],
+  events: MatchEvent[],
+  tournamentId: string,
+  n: number,
+) => {
+  const own = matches.filter((m) => m.tournamentId === tournamentId);
+  return leaders(players, statsByPlayer(own, events), "goals", n);
+};
+
+export interface TeamPerformance extends StandingRow {
+  yellow: number;
+  red: number;
+  cleanSheets: number;
+  winRate: number; // % de victorias
+}
+
+/** Rendimiento de los equipos en un conjunto de partidos (tabla + tarjetas + vallas invictas). */
+export function teamPerformance(teams: TeamRecord[], matches: Match[], events: MatchEvent[]) {
+  const rows = computeStandings(
+    teams.map((t) => t.id),
+    matches,
+  );
+  const played = matches.filter(isPlayed);
+  const evs = eventsOfFinished(matches, events);
+  return rows
+    .map((r): TeamPerformance => ({
+      ...r,
+      yellow: evs.filter((e) => e.teamId === r.teamId && e.type === "amarilla").length,
+      red: evs.filter((e) => e.teamId === r.teamId && e.type === "roja").length,
+      cleanSheets: played.filter(
+        (m) =>
+          (m.homeId === r.teamId && m.awayGoals === 0) ||
+          (m.awayId === r.teamId && m.homeGoals === 0),
+      ).length,
+      winRate: r.pj ? Math.round((r.g / r.pj) * 100) : 0,
+    }))
+    .filter((r) => r.pj > 0);
+}
+
 /** Eventos de un jugador (como protagonista, asistente o jugador que entra), más recientes primero. */
 export const playerEvents = (events: MatchEvent[], playerId: string) =>
   events.filter(

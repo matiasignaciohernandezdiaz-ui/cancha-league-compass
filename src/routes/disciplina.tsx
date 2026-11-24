@@ -1,7 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ShieldAlert } from "lucide-react";
-import { PageHeader } from "@/components/common/PageHeader";
-import { ModulePlaceholder } from "@/components/common/ModulePlaceholder";
+import { DisciplinePage } from "@/features/discipline/DisciplinePage";
 
 export const Route = createFileRoute("/disciplina")({
   head: () => ({
@@ -12,27 +10,5 @@ export const Route = createFileRoute("/disciplina")({
       { property: "og:description", content: "Tarjetas, sanciones y multas." },
     ],
   }),
-  component: Page,
+  component: DisciplinePage,
 });
-
-function Page() {
-  return (
-    <div className="mx-auto max-w-7xl">
-      <PageHeader
-        eyebrow="CANCHAPRO AI"
-        title="Disciplina"
-        description="Tarjetas, sanciones y multas."
-      />
-      <ModulePlaceholder
-        icon={ShieldAlert}
-        items={[
-          "Tarjetas amarillas",
-          "Tarjetas rojas",
-          "Sanciones",
-          "Multas",
-          "Historial disciplinario",
-        ]}
-      />
-    </div>
-  );
-}

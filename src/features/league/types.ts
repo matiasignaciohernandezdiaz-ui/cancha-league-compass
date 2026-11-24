@@ -111,6 +111,28 @@ export interface MatchEvent {
   playerInId?: string | undefined; // solo "sustitucion": jugador que entra
 }
 
+/** Sanción manual registrada por el organizador (futura tabla Sanctions). Es informativa: no bloquea convocatorias. */
+export interface Sanction {
+  id: string;
+  playerId: string;
+  tournamentId: string;
+  matches: number; // partidos de suspensión
+  reason: string;
+  date: string; // ISO yyyy-mm-dd
+}
+
+export type FineStatus = "pendiente" | "pagada";
+/** Multa manual a un jugador o a un equipo (futura tabla Fines). Monto en CLP, sin cobros reales. */
+export interface Fine {
+  id: string;
+  playerId?: string | undefined; // multa a un jugador…
+  teamId?: string | undefined; // …o a un equipo (exactamente uno)
+  amount: number;
+  reason: string;
+  date: string;
+  status: FineStatus;
+}
+
 export type Errors<T> = Partial<Record<keyof T, string>>;
 export type Result<T> = { ok: true; item: T } | { ok: false; errors: Errors<T> };
 

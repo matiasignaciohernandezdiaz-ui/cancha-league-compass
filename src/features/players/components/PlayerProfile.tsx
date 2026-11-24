@@ -20,6 +20,8 @@ import { MatchRow } from "@/components/dashboard/MatchRow";
 import { useLeague } from "@/features/league/store";
 import { playerEvents, statsByPlayer, statsOf } from "@/features/league/selectors";
 import { eventTypeLabel } from "@/features/league/match-rules";
+import { autoSanctions, manualRecords } from "@/features/league/discipline-rules";
+import { FineList, SanctionList } from "@/features/discipline/DisciplineLists";
 import type { MatchEvent } from "@/features/league/types";
 
 /** Texto breve del evento desde el punto de vista del jugador. */
@@ -40,7 +42,7 @@ import { DeletePlayerDialog } from "./DeletePlayerDialog";
 
 // Misma composición que el perfil de equipo (TeamProfile).
 export function PlayerProfile({ playerId }: { playerId: string }) {
-  const { players, matches, events, getTeam } = useLeague();
+  const { players, matches, events, sanctions, fines, getTeam } = useLeague();
   const navigate = useNavigate();
   const player = players.find((p) => p.id === playerId);
   const [editOpen, setEditOpen] = useState(false);
@@ -181,6 +183,15 @@ export function PlayerProfile({ playerId }: { playerId: string }) {
                 <p className="font-display text-3xl font-extrabold text-destructive">{s.red}</p>
                 <p className="text-xs text-muted-foreground">Rojas</p>
               </div>
+            </div>
+            <div className="mt-4 space-y-4">
+              <SanctionList
+                records={[...autoSanctions(matches, events), ...manualRecords(sanctions)].filter(
+                  (x) => x.playerId === player.id,
+                )}
+                empty="Sin sanciones."
+              />
+              <FineList fines={fines.filter((f) => f.playerId === player.id)} empty="Sin multas." />
             </div>
           </Panel>
         </div>

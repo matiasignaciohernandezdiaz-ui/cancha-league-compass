@@ -24,7 +24,11 @@ import {
   type EventInput,
 } from "./match-rules";
 import { generateNextRound, generateSchedule, groupsError, type GenResult } from "./fixtures";
+import { validateFine, validateSanction } from "./discipline-rules";
 import type {
+  Fine,
+  FineStatus,
+  Sanction,
   Match,
   MatchEvent,
   MatchStatus,
@@ -61,6 +65,8 @@ function useLeagueState() {
   const [tournaments, setTournaments] = useState<Tournament[]>(initialTournaments);
   const [matches, setMatches] = useState<Match[]>(initialMatches);
   const [events, setEvents] = useState<MatchEvent[]>(initialEvents);
+  const [sanctions, setSanctions] = useState<Sanction[]>([]);
+  const [fines, setFines] = useState<Fine[]>([]);
 
   const getTeam = (id: string) => teams.find((t) => t.id === id);
   const getMatch = (id: string) => matches.find((m) => m.id === id);
@@ -104,6 +110,11 @@ function useLeagueState() {
     setTournaments(next.tournaments);
     setMatches(next.matches);
     setEvents(next.events);
+    const gonePlayers = new Set(players.filter((p) => p.teamId === id).map((p) => p.id));
+    setSanctions((p) => p.filter((s) => !gonePlayers.has(s.playerId)));
+    setFines((p) =>
+      p.filter((f) => f.teamId !== id && !(f.playerId && gonePlayers.has(f.playerId))),
+    );
   };
 
   // ---------- Jugadores ----------
@@ -136,6 +147,8 @@ function useLeagueState() {
       );
     if (matches.some((m) => m.homeSquad.includes(id) || m.awaySquad.includes(id)))
       return fail("Está convocado en un partido: quítalo de la convocatoria primero.");
+    if (sanctions.some((s) => s.playerId === id) || fines.some((f) => f.playerId === id))
+      return fail("Tiene sanciones o multas registradas: consérvalo para mantener su historial.");
     setPlayers((p) => p.filter((x) => x.id !== id));
     return { ok: true };
   };
@@ -193,7 +206,34 @@ function useLeagueState() {
     setTournaments((p) => p.filter((x) => x.id !== id));
     setMatches((p) => p.filter((m) => m.tournamentId !== id));
     setEvents((p) => p.filter((e) => !gone.has(e.matchId)));
+    setSanctions((p) => p.filter((s) => s.tournamentId !== id));
   };
+
+  // ---------- Disciplina (sanciones manuales y multas) ----------
+  const saveSanction = (input: Omit<Sanction, "id">, id?: string): Result<Sanction> => {
+    const errors = validateSanction(input, { players, tournaments });
+    if (hasErrors(errors)) return { ok: false, errors };
+    const item: Sanction = { ...input, reason: input.reason.trim(), id: id ?? uid() };
+    setSanctions((p) => (id ? p.map((x) => (x.id === id ? item : x)) : [item, ...p]));
+    return { ok: true, item };
+  };
+  const deleteSanction = (id: string) => setSanctions((p) => p.filter((x) => x.id !== id));
+  const saveFine = (input: Omit<Fine, "id">, id?: string): Result<Fine> => {
+    const errors = validateFine(input, { players, teams });
+    if (hasErrors(errors)) return { ok: false, errors };
+    const item: Fine = {
+      ...input,
+      playerId: input.playerId || undefined,
+      teamId: input.teamId || undefined,
+      reason: input.reason.trim(),
+      id: id ?? uid(),
+    };
+    setFines((p) => (id ? p.map((x) => (x.id === id ? item : x)) : [item, ...p]));
+    return { ok: true, item };
+  };
+  const deleteFine = (id: string) => setFines((p) => p.filter((x) => x.id !== id));
+  const setFineStatus = (id: string, status: FineStatus) =>
+    setFines((p) => p.map((x) => (x.id === id ? { ...x, status } : x)));
 
   /** Inscribe (enroll=true) o retira un equipo respetando las reglas del torneo. */
   const setInscription = (tournamentId: string, teamId: string, enroll: boolean): ActionResult => {
@@ -395,6 +435,13 @@ function useLeagueState() {
     tournaments,
     matches,
     events,
+    sanctions,
+    fines,
+    saveSanction,
+    deleteSanction,
+    saveFine,
+    deleteFine,
+    setFineStatus,
     getTeam,
     getMatch,
     createTeam,
