@@ -19,9 +19,10 @@ export const seasonStatus: L<SeasonStatus> = {
 };
 export const tournamentStatus: L<TournamentStatus> = {
   borrador: { label: "Borrador", tone: "muted" },
-  inscripciones: { label: "Inscripciones abiertas", tone: "secondary" },
+  inscripciones: { label: "Inscripciones", tone: "secondary" },
   "en-curso": { label: "En curso", tone: "primary" },
   finalizado: { label: "Finalizado", tone: "muted" },
+  archivado: { label: "Archivado", tone: "muted" },
 };
 export const matchStatus: L<MatchStatus> = {
   programado: { label: "Programado", tone: "secondary" },
@@ -31,7 +32,8 @@ export const matchStatus: L<MatchStatus> = {
 };
 export const formatLabel: Record<TournamentFormat, string> = {
   liga: "Liga (todos contra todos)",
-  copa: "Copa (eliminación)",
+  eliminacion: "Eliminación directa",
+  grupos: "Grupos + eliminatoria",
 };
 export const options = <K extends string>(m: Record<K, { label: string }>) =>
   (Object.keys(m) as K[]).map((value) => ({ value, label: m[value].label }));

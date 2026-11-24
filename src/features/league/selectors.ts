@@ -1,7 +1,16 @@
 // Lecturas derivadas de los datos de la liga (funciones puras, sin estado).
 // Todo número que muestra la app sale de aquí para que Dashboard, Equipos y Clasificación coincidan.
 import { computeStandings, type StandingRow } from "@/features/standings/compute";
-import type { Match, Player, PlayerStatus, Position, TeamRecord, Tournament } from "./types";
+import type {
+  Match,
+  Player,
+  PlayerStatus,
+  Position,
+  TeamRecord,
+  Tournament,
+  TournamentFormat,
+  TournamentStatus,
+} from "./types";
 
 export interface LeagueData {
   teams: TeamRecord[];
@@ -47,6 +56,54 @@ export function filterPlayers(players: Player[], f: PlayerFilter) {
       (a, b) =>
         a.lastName.localeCompare(b.lastName, "es") || a.firstName.localeCompare(b.firstName, "es"),
     );
+}
+
+export interface TournamentFilter {
+  q: string;
+  seasonId: string | "todas";
+  format: TournamentFormat | "todos";
+  status: TournamentStatus | "todos";
+}
+
+/** Búsqueda por nombre y filtros; más recientes primero. */
+export function filterTournaments(tournaments: Tournament[], f: TournamentFilter) {
+  const q = fold(f.q.trim());
+  return tournaments
+    .filter(
+      (t) =>
+        (f.seasonId === "todas" || t.seasonId === f.seasonId) &&
+        (f.format === "todos" || t.format === f.format) &&
+        (f.status === "todos" || t.status === f.status) &&
+        (!q || fold(t.name).includes(q)),
+    )
+    .sort((a, b) => b.startDate.localeCompare(a.startDate));
+}
+
+/** Partidos del torneo ordenados por fecha y hora. */
+export const tournamentMatches = (matches: Match[], tournamentId: string) =>
+  matches.filter((m) => m.tournamentId === tournamentId).sort(byDateAsc);
+
+/** Estadísticas del torneo calculadas solo con partidos finalizados. */
+export function tournamentStats(matches: Match[], tournamentId: string) {
+  const own = matches.filter((m) => m.tournamentId === tournamentId);
+  const played = own.filter(isPlayed);
+  const goals = played.reduce((n, m) => n + m.homeGoals! + m.awayGoals!, 0);
+  const biggest = [...played].sort(
+    (a, b) =>
+      Math.abs(b.homeGoals! - b.awayGoals!) - Math.abs(a.homeGoals! - a.awayGoals!) ||
+      b.homeGoals! + b.awayGoals! - (a.homeGoals! + a.awayGoals!),
+  )[0];
+  return {
+    total: own.length,
+    played: played.length,
+    pending: own.length - played.length,
+    goals,
+    avgGoals: played.length ? goals / played.length : 0,
+    homeWins: played.filter((m) => m.homeGoals! > m.awayGoals!).length,
+    draws: played.filter((m) => m.homeGoals === m.awayGoals).length,
+    awayWins: played.filter((m) => m.homeGoals! < m.awayGoals!).length,
+    biggestWin: biggest && biggest.homeGoals !== biggest.awayGoals ? biggest : undefined,
+  };
 }
 
 /** Partidos de un equipo, del más reciente al más antiguo. */

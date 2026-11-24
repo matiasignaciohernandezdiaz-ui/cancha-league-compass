@@ -8,7 +8,25 @@ import {
   initialTournaments,
 } from "./mock-data";
 import { removeTeam } from "./selectors";
-import type { Match, Player, Result, Season, TeamInput, TeamRecord, Tournament } from "./types";
+import {
+  formatLocked,
+  inscriptionError,
+  inscriptionsOpen,
+  transitionError,
+} from "./tournament-rules";
+import type {
+  Match,
+  Player,
+  Result,
+  Season,
+  TeamInput,
+  TeamRecord,
+  Tournament,
+  TournamentStatus,
+} from "./types";
+
+/** Resultado de una acción sin entidad devuelta (para mostrar el motivo en un toast). */
+export type ActionResult = { ok: true } | { ok: false; error: string };
 import { validateMatch, validatePlayer, validateSeason, validateTournament } from "./validation";
 
 // Estado compartido único de la liga, en memoria (se pierde al recargar).
@@ -81,9 +99,30 @@ function useLeagueState() {
     return { ok: true, item };
   };
   const saveTournament = (input: Omit<Tournament, "id">, id?: string): Result<Tournament> => {
+    const current = id ? tournaments.find((t) => t.id === id) : undefined;
+    if (id && !current) return { ok: false, errors: { name: "El torneo ya no existe." } };
     const errors = validateTournament(input, tournaments, id);
+    if (current && formatLocked(current, matches)) {
+      const changed =
+        input.format !== current.format ||
+        input.groupCount !== current.groupCount ||
+        input.qualifiersPerGroup !== current.qualifiersPerGroup;
+      if (changed)
+        errors.format =
+          "El formato no se puede cambiar: el torneo ya está activo o tiene partidos.";
+    }
+    if (current && !inscriptionsOpen(current) && input.teamIds.join() !== current.teamIds.join())
+      errors.teamIds = "Las inscripciones están cerradas para este torneo.";
     if (hasErrors(errors)) return { ok: false, errors };
-    const item: Tournament = { ...input, name: input.name.trim(), id: id ?? uid() };
+    const grupos = input.format === "grupos";
+    const item: Tournament = {
+      ...input,
+      name: input.name.trim(),
+      description: input.description.trim(),
+      groupCount: grupos ? input.groupCount : undefined,
+      qualifiersPerGroup: grupos ? input.qualifiersPerGroup : undefined,
+      id: id ?? uid(),
+    };
     setTournaments((p) => (id ? p.map((x) => (x.id === id ? item : x)) : [item, ...p]));
     return { ok: true, item };
   };
@@ -98,19 +137,36 @@ function useLeagueState() {
     return { ok: true, item };
   };
 
-  const toggleInscription = (tournamentId: string, teamId: string) =>
+  /** Inscribe (enroll=true) o retira un equipo respetando las reglas del torneo. */
+  const setInscription = (tournamentId: string, teamId: string, enroll: boolean): ActionResult => {
+    const t = tournaments.find((x) => x.id === tournamentId);
+    if (!t) return { ok: false, error: "El torneo ya no existe." };
+    if (enroll && !teams.some((x) => x.id === teamId))
+      return { ok: false, error: "El equipo ya no existe." };
+    const error = inscriptionError(t, teamId, enroll, matches);
+    if (error) return { ok: false, error };
     setTournaments((p) =>
-      p.map((t) =>
-        t.id !== tournamentId
-          ? t
+      p.map((x) =>
+        x.id !== tournamentId
+          ? x
           : {
-              ...t,
-              teamIds: t.teamIds.includes(teamId)
-                ? t.teamIds.filter((x) => x !== teamId)
-                : [...t.teamIds, teamId],
+              ...x,
+              teamIds: enroll ? [...x.teamIds, teamId] : x.teamIds.filter((id) => id !== teamId),
             },
       ),
     );
+    return { ok: true };
+  };
+
+  /** Activa, finaliza, archiva… validando la transición. */
+  const setTournamentStatus = (tournamentId: string, to: TournamentStatus): ActionResult => {
+    const t = tournaments.find((x) => x.id === tournamentId);
+    if (!t) return { ok: false, error: "El torneo ya no existe." };
+    const error = transitionError(t, to, matches);
+    if (error) return { ok: false, error };
+    setTournaments((p) => p.map((x) => (x.id === tournamentId ? { ...x, status: to } : x)));
+    return { ok: true };
+  };
 
   return {
     teams,
@@ -126,7 +182,8 @@ function useLeagueState() {
     saveSeason,
     saveTournament,
     saveMatch,
-    toggleInscription,
+    setInscription,
+    setTournamentStatus,
     deletePlayer: (id: string) => setPlayers((p) => p.filter((x) => x.id !== id)),
     deleteSeason: (id: string) => setSeasons((p) => p.filter((x) => x.id !== id)),
     deleteTournament: (id: string) => {

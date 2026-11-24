@@ -11,7 +11,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <SidebarProvider>
         <div className="flex min-h-screen w-full">
           <AppSidebar />
-          <SidebarInset className="bg-background">
+          <SidebarInset className="min-w-0 bg-background">
             <Topbar />
             <main className="flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
           </SidebarInset>

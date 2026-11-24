@@ -1,3 +1,4 @@
+import { formatRuleError } from "./tournament-rules";
 import type { Errors, Match, Player, Season, Tournament } from "./types";
 
 /** Compara nombres sin mayúsculas, espacios extremos ni tildes. */
@@ -66,6 +67,7 @@ export function validateTournament(
 ): Errors<Tournament> {
   const e: Errors<Tournament> = {};
   if (!t.name.trim()) e.name = "El nombre es obligatorio.";
+  else if (t.name.trim().length > 60) e.name = "Máximo 60 caracteres.";
   else if (
     all.some(
       (x) => x.id !== editingId && x.seasonId === t.seasonId && norm(x.name) === norm(t.name),
@@ -77,8 +79,19 @@ export function validateTournament(
   if (!t.endDate) e.endDate = "Indica la fecha de término.";
   else if (t.startDate && t.endDate < t.startDate)
     e.endDate = "La fecha de término debe ser posterior al inicio.";
-  if (t.status === "en-curso" && t.teamIds.length < 2)
-    e.teamIds = "Un torneo en curso necesita al menos 2 equipos inscritos.";
+  if (t.description.length > 300) e.description = "Máximo 300 caracteres.";
+  if (t.format === "grupos") {
+    const g = t.groupCount,
+      q = t.qualifiersPerGroup;
+    if (g === undefined || !Number.isInteger(g) || g < 2 || g > 8)
+      e.groupCount = "Entre 2 y 8 grupos.";
+    if (q === undefined || !Number.isInteger(q) || q < 1 || q > 4)
+      e.qualifiersPerGroup = "Entre 1 y 4 clasificados por grupo.";
+  }
+  if (t.status === "en-curso") {
+    const rule = formatRuleError(t);
+    if (rule) e.teamIds = rule;
+  }
   return e;
 }
 

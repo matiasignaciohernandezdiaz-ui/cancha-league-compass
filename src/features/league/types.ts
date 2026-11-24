@@ -48,8 +48,10 @@ export interface Season {
   status: SeasonStatus;
 }
 
-export type TournamentStatus = "borrador" | "inscripciones" | "en-curso" | "finalizado";
-export type TournamentFormat = "liga" | "copa";
+export type TournamentStatus =
+  "borrador" | "inscripciones" | "en-curso" | "finalizado" | "archivado";
+/** liga: todos contra todos · eliminacion: llaves directas · grupos: fase de grupos + eliminatoria. */
+export type TournamentFormat = "liga" | "eliminacion" | "grupos";
 export interface Tournament {
   id: string;
   name: string;
@@ -59,7 +61,10 @@ export interface Tournament {
   startDate: string;
   endDate: string;
   status: TournamentStatus;
-  teamIds: string[]; // inscripciones
+  teamIds: string[]; // inscripciones (futura tabla TournamentTeams)
+  /** Solo formato "grupos": cantidad de grupos y clasificados por grupo. */
+  groupCount?: number | undefined;
+  qualifiersPerGroup?: number | undefined;
 }
 
 export type MatchStatus = "programado" | "en-vivo" | "finalizado" | "suspendido";
