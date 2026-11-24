@@ -7,7 +7,7 @@ import { StatCard } from "@/components/common/StatCard";
 import { TeamCrest } from "@/components/common/TeamCrest";
 import { Goal, Swords, Handshake, ThumbsDown } from "lucide-react";
 import { useLeague } from "@/features/league/store";
-import { rosterOf, teamRecord } from "@/features/league/selectors";
+import { rosterOf, statsByPlayer, statsOf, teamRecord } from "@/features/league/selectors";
 import { positionLabel } from "@/features/league/types";
 import { TeamStatusBadge } from "./TeamStatusBadge";
 import { formatLongDate } from "./TeamCard";
@@ -15,7 +15,7 @@ import { TeamFormDialog } from "./TeamFormDialog";
 import { DeleteTeamDialog } from "./DeleteTeamDialog";
 
 export function TeamProfile({ teamId }: { teamId: string }) {
-  const { getTeam, teams, players, matches } = useLeague();
+  const { getTeam, teams, players, matches, events } = useLeague();
   const navigate = useNavigate();
   const team = getTeam(teamId);
   const [editOpen, setEditOpen] = useState(false);
@@ -37,6 +37,7 @@ export function TeamProfile({ teamId }: { teamId: string }) {
 
   const s = teamRecord(teams, matches, team.id);
   const roster = rosterOf(players, team.id);
+  const stats = statsByPlayer(matches, events);
   const dg = s.gf - s.gc;
 
   return (
@@ -161,7 +162,7 @@ export function TeamProfile({ teamId }: { teamId: string }) {
                   </div>
                   <span className="text-xs text-muted-foreground">
                     <span className="font-display text-base font-bold text-foreground">
-                      {p.stats.goals}
+                      {statsOf(stats, p.id).goals}
                     </span>{" "}
                     goles
                   </span>

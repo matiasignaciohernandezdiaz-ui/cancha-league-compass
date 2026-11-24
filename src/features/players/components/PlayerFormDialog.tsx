@@ -24,7 +24,7 @@ import { options, playerStatus } from "@/features/league/labels";
 import { positionLabel, type Errors, type Player, type Position } from "@/features/league/types";
 import { PlayerAvatar } from "./PlayerBits";
 
-type PlayerForm = Omit<Player, "id" | "stats" | "number"> & { number: string };
+type PlayerForm = Omit<Player, "id" | "number"> & { number: string };
 
 const empty = (teamId: string): PlayerForm => ({
   firstName: "",
@@ -36,7 +36,6 @@ const empty = (teamId: string): PlayerForm => ({
   nationality: "Chile",
   status: "activo",
 });
-const zeroStats: Player["stats"] = { matches: 0, goals: 0, assists: 0, yellow: 0, red: 0 };
 const positions = Object.keys(positionLabel) as Position[];
 
 export function PlayerFormDialog({
@@ -58,7 +57,7 @@ export function PlayerFormDialog({
     if (!open) return;
     setErrors({});
     if (player) {
-      const { id: _id, stats: _s, number, ...rest } = player;
+      const { id: _id, number, ...rest } = player;
       setForm({ ...rest, number: String(number) });
     } else setForm(empty(defaultTeamId ?? ""));
   }, [open, player, defaultTeamId]);
@@ -87,7 +86,6 @@ export function PlayerFormDialog({
       ...form,
       number: form.number.trim() === "" ? NaN : Number(form.number),
       nationality: form.nationality.trim(),
-      stats: player?.stats ?? zeroStats, // las estadísticas no se editan a mano
     };
     const res = savePlayer(input, player?.id);
     if (!res.ok) {

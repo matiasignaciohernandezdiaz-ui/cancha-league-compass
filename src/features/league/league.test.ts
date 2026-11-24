@@ -6,6 +6,7 @@ import type { Match, Player, Tournament } from "./types";
 const m = (h: string, a: string, hg: number, ag: number): Match => ({
   id: h + a,
   tournamentId: "x",
+  stage: "liga",
   round: 1,
   homeId: h,
   awayId: a,
@@ -15,6 +16,9 @@ const m = (h: string, a: string, hg: number, ag: number): Match => ({
   status: "finalizado",
   homeGoals: hg,
   awayGoals: ag,
+  notes: "",
+  homeSquad: [],
+  awaySquad: [],
 });
 
 describe("computeStandings", () => {
@@ -43,7 +47,18 @@ const player: Omit<Player, "id"> = {
   birthDate: "",
   nationality: "",
   status: "activo",
-  stats: { matches: 0, goals: 0, assists: 0, yellow: 0, red: 0 },
+};
+
+const tournament: Tournament = {
+  id: "x",
+  name: "T",
+  description: "",
+  seasonId: "s",
+  format: "liga",
+  startDate: "2026-01-01",
+  endDate: "2026-02-01",
+  status: "en-curso",
+  teamIds: ["a", "b", "c"],
 };
 
 describe("validations", () => {
@@ -56,20 +71,21 @@ describe("validations", () => {
     expect(validatePlayer(player, [{ ...player, id: "p1", teamId: "t2" }]).number).toBeUndefined();
   });
   it("rejects a match between the same team", () => {
-    const t: Tournament = {
-      id: "x",
-      name: "T",
-      description: "",
-      seasonId: "s",
-      format: "liga",
-      startDate: "2026-01-01",
-      endDate: "2026-02-01",
-      status: "en-curso",
-      teamIds: ["a", "b"],
-    };
-    expect(validateMatch({ ...m("a", "a", 0, 0) }, t).awayId).toBe(
+    expect(validateMatch({ ...m("a", "a", 0, 0) }, tournament).awayId).toBe(
       "Local y visitante deben ser equipos distintos.",
     );
+  });
+  it("rejects a duplicated league pairing (in any order)", () => {
+    const existing = [{ ...m("a", "b", 0, 0), status: "programado" as const }];
+    expect(validateMatch(m("b", "a", 0, 0), tournament, existing).awayId).toMatch(/ya está/);
+  });
+  it("rejects matches outside the tournament dates or in a tournament not running", () => {
+    expect(
+      validateMatch({ ...m("a", "b", 0, 0), date: "2026-03-01" }, tournament).date,
+    ).toBeDefined();
+    expect(
+      validateMatch(m("a", "b", 0, 0), { ...tournament, status: "inscripciones" }).tournamentId,
+    ).toBeDefined();
   });
   it("rejects a tournament that ends before it starts", () => {
     expect(

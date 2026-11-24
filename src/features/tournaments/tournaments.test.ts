@@ -25,6 +25,7 @@ const base: Tournament = {
 const match = (over: Partial<Match> = {}): Match => ({
   id: "m",
   tournamentId: "x",
+  stage: "liga",
   round: 1,
   homeId: "t0",
   awayId: "t1",
@@ -32,6 +33,9 @@ const match = (over: Partial<Match> = {}): Match => ({
   time: "10:00",
   venue: "",
   status: "programado",
+  notes: "",
+  homeSquad: [],
+  awaySquad: [],
   ...over,
 });
 

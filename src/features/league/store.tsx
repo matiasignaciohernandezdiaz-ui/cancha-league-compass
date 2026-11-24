@@ -1,21 +1,33 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { shortCode, validateTeam } from "@/features/teams/validation";
 import {
+  initialEvents,
   initialMatches,
   initialPlayers,
   initialSeasons,
   initialTeams,
   initialTournaments,
 } from "./mock-data";
-import { removeTeam } from "./selectors";
+import { playerHasHistory, removeTeam } from "./selectors";
 import {
   formatLocked,
   inscriptionError,
   inscriptionsOpen,
   transitionError,
 } from "./tournament-rules";
+import {
+  eventErrors,
+  eventsOpen,
+  matchTransitionError,
+  squadError,
+  withSyncedScore,
+  type EventInput,
+} from "./match-rules";
+import { generateNextRound, generateSchedule, groupsError, type GenResult } from "./fixtures";
 import type {
   Match,
+  MatchEvent,
+  MatchStatus,
   Player,
   Result,
   Season,
@@ -24,15 +36,23 @@ import type {
   Tournament,
   TournamentStatus,
 } from "./types";
+import { validateMatch, validatePlayer, validateSeason, validateTournament } from "./validation";
 
 /** Resultado de una acción sin entidad devuelta (para mostrar el motivo en un toast). */
 export type ActionResult = { ok: true } | { ok: false; error: string };
-import { validateMatch, validatePlayer, validateSeason, validateTournament } from "./validation";
+/** Datos de programación de un partido (lo demás lo gestiona el centro del partido). */
+export type MatchInput = Pick<
+  Match,
+  "tournamentId" | "stage" | "round" | "group" | "homeId" | "awayId" | "date" | "time" | "venue"
+>;
 
 // Estado compartido único de la liga, en memoria (se pierde al recargar).
 // Cada acción es el punto donde irá la llamada REST a la API ASP.NET Core.
 const uid = () => crypto.randomUUID();
 const hasErrors = (e: object) => Object.keys(e).length > 0;
+const today = () => new Date().toISOString().slice(0, 10);
+const fail = (error: string): ActionResult => ({ ok: false, error });
+const openMatch = (m: Match) => m.status !== "finalizado" && m.status !== "cancelado";
 
 function useLeagueState() {
   const [teams, setTeams] = useState<TeamRecord[]>(initialTeams);
@@ -40,7 +60,13 @@ function useLeagueState() {
   const [seasons, setSeasons] = useState<Season[]>(initialSeasons);
   const [tournaments, setTournaments] = useState<Tournament[]>(initialTournaments);
   const [matches, setMatches] = useState<Match[]>(initialMatches);
+  const [events, setEvents] = useState<MatchEvent[]>(initialEvents);
 
+  const getTeam = (id: string) => teams.find((t) => t.id === id);
+  const getMatch = (id: string) => matches.find((m) => m.id === id);
+  const replaceMatch = (m: Match) => setMatches((p) => p.map((x) => (x.id === m.id ? m : x)));
+
+  // ---------- Equipos ----------
   const createTeam = (input: TeamInput): Result<TeamRecord> => {
     const errors = validateTeam(input, teams);
     if (hasErrors(errors)) return { ok: false, errors };
@@ -50,7 +76,7 @@ function useLeagueState() {
       coach: input.coach.trim(),
       id: uid(),
       short: shortCode(input.name),
-      createdAt: new Date().toISOString().slice(0, 10),
+      createdAt: today(),
     };
     setTeams((p) => [item, ...p]);
     return { ok: true, item };
@@ -70,17 +96,28 @@ function useLeagueState() {
     setTeams((p) => p.map((t) => (t.id === id ? item : t)));
     return { ok: true, item };
   };
-  /** Borra el equipo junto a sus jugadores y partidos, y lo retira de los torneos. */
+  /** Borra el equipo junto a sus jugadores, partidos y eventos, y lo retira de los torneos. */
   const deleteTeam = (id: string) => {
-    const next = removeTeam({ teams, players, tournaments, matches }, id);
+    const next = removeTeam({ teams, players, tournaments, matches, events }, id);
     setTeams(next.teams);
     setPlayers(next.players);
     setTournaments(next.tournaments);
     setMatches(next.matches);
+    setEvents(next.events);
   };
 
+  // ---------- Jugadores ----------
   const savePlayer = (input: Omit<Player, "id">, id?: string): Result<Player> => {
     const errors = validatePlayer(input, players, id);
+    const current = id ? players.find((p) => p.id === id) : undefined;
+    if (current && current.teamId !== input.teamId) {
+      const pending = matches.some(
+        (m) => openMatch(m) && (m.homeSquad.includes(id!) || m.awaySquad.includes(id!)),
+      );
+      if (pending)
+        errors.teamId =
+          "Está convocado en un partido pendiente: quítalo de esa convocatoria antes de cambiarlo de equipo.";
+    }
     if (hasErrors(errors)) return { ok: false, errors };
     const item: Player = {
       ...input,
@@ -91,6 +128,19 @@ function useLeagueState() {
     setPlayers((p) => (id ? p.map((x) => (x.id === id ? item : x)) : [item, ...p]));
     return { ok: true, item };
   };
+  /** Bloqueado si el jugador tiene historial (eventos o partidos jugados) o está convocado. */
+  const deletePlayer = (id: string): ActionResult => {
+    if (playerHasHistory(matches, events, id))
+      return fail(
+        "Tiene partidos o eventos registrados. Para conservar el historial, cámbiale el estado en lugar de eliminarlo.",
+      );
+    if (matches.some((m) => m.homeSquad.includes(id) || m.awaySquad.includes(id)))
+      return fail("Está convocado en un partido: quítalo de la convocatoria primero.");
+    setPlayers((p) => p.filter((x) => x.id !== id));
+    return { ok: true };
+  };
+
+  // ---------- Temporadas ----------
   const saveSeason = (input: Omit<Season, "id">, id?: string): Result<Season> => {
     const errors = validateSeason(input, seasons, id);
     if (hasErrors(errors)) return { ok: false, errors };
@@ -98,10 +148,21 @@ function useLeagueState() {
     setSeasons((p) => (id ? p.map((x) => (x.id === id ? item : x)) : [item, ...p]));
     return { ok: true, item };
   };
+  const deleteSeason = (id: string): ActionResult => {
+    const used = tournaments.filter((t) => t.seasonId === id).length;
+    if (used)
+      return fail(`Tiene ${used === 1 ? "1 torneo asociado" : `${used} torneos asociados`}.`);
+    setSeasons((p) => p.filter((x) => x.id !== id));
+    return { ok: true };
+  };
+
+  // ---------- Torneos ----------
   const saveTournament = (input: Omit<Tournament, "id">, id?: string): Result<Tournament> => {
     const current = id ? tournaments.find((t) => t.id === id) : undefined;
     if (id && !current) return { ok: false, errors: { name: "El torneo ya no existe." } };
     const errors = validateTournament(input, tournaments, id);
+    if (!seasons.some((s) => s.id === input.seasonId))
+      errors.seasonId = "Selecciona una temporada.";
     if (current && formatLocked(current, matches)) {
       const changed =
         input.format !== current.format ||
@@ -121,30 +182,26 @@ function useLeagueState() {
       description: input.description.trim(),
       groupCount: grupos ? input.groupCount : undefined,
       qualifiersPerGroup: grupos ? input.qualifiersPerGroup : undefined,
+      groups: grupos ? current?.groups : undefined,
       id: id ?? uid(),
     };
     setTournaments((p) => (id ? p.map((x) => (x.id === id ? item : x)) : [item, ...p]));
     return { ok: true, item };
   };
-  const saveMatch = (input: Omit<Match, "id">, id?: string): Result<Match> => {
-    const errors = validateMatch(
-      input,
-      tournaments.find((t) => t.id === input.tournamentId),
-    );
-    if (hasErrors(errors)) return { ok: false, errors };
-    const item: Match = { ...input, id: id ?? uid() };
-    setMatches((p) => (id ? p.map((x) => (x.id === id ? item : x)) : [...p, item]));
-    return { ok: true, item };
+  const deleteTournament = (id: string) => {
+    const gone = new Set(matches.filter((m) => m.tournamentId === id).map((m) => m.id));
+    setTournaments((p) => p.filter((x) => x.id !== id));
+    setMatches((p) => p.filter((m) => m.tournamentId !== id));
+    setEvents((p) => p.filter((e) => !gone.has(e.matchId)));
   };
 
   /** Inscribe (enroll=true) o retira un equipo respetando las reglas del torneo. */
   const setInscription = (tournamentId: string, teamId: string, enroll: boolean): ActionResult => {
     const t = tournaments.find((x) => x.id === tournamentId);
-    if (!t) return { ok: false, error: "El torneo ya no existe." };
-    if (enroll && !teams.some((x) => x.id === teamId))
-      return { ok: false, error: "El equipo ya no existe." };
+    if (!t) return fail("El torneo ya no existe.");
+    if (enroll && !teams.some((x) => x.id === teamId)) return fail("El equipo ya no existe.");
     const error = inscriptionError(t, teamId, enroll, matches);
-    if (error) return { ok: false, error };
+    if (error) return fail(error);
     setTournaments((p) =>
       p.map((x) =>
         x.id !== tournamentId
@@ -161,10 +218,173 @@ function useLeagueState() {
   /** Activa, finaliza, archiva… validando la transición. */
   const setTournamentStatus = (tournamentId: string, to: TournamentStatus): ActionResult => {
     const t = tournaments.find((x) => x.id === tournamentId);
-    if (!t) return { ok: false, error: "El torneo ya no existe." };
+    if (!t) return fail("El torneo ya no existe.");
     const error = transitionError(t, to, matches);
-    if (error) return { ok: false, error };
+    if (error) return fail(error);
     setTournaments((p) => p.map((x) => (x.id === tournamentId ? { ...x, status: to } : x)));
+    return { ok: true };
+  };
+
+  /** Asigna los equipos a los grupos (solo formato grupos y antes de generar la fase de grupos). */
+  const setGroups = (tournamentId: string, groups: string[][]): ActionResult => {
+    const t = tournaments.find((x) => x.id === tournamentId);
+    if (!t || t.format !== "grupos") return fail("El torneo no es de grupos.");
+    if (t.status === "finalizado" || t.status === "archivado") return fail("El torneo ya terminó.");
+    if (matches.some((m) => m.tournamentId === t.id && m.stage === "grupo"))
+      return fail("La fase de grupos ya fue generada.");
+    const error = groupsError(t, groups);
+    if (error) return fail(error);
+    setTournaments((p) => p.map((x) => (x.id === tournamentId ? { ...x, groups } : x)));
+    return { ok: true };
+  };
+
+  const addGenerated = (
+    res: GenResult,
+  ): { ok: true; count: number } | { ok: false; error: string } => {
+    if (!res.ok) return { ok: false, error: res.error };
+    const created = res.matches.map((m) => ({ ...m, id: uid() }));
+    setMatches((p) => [...p, ...created]);
+    return { ok: true, count: created.length };
+  };
+  /** Genera el primer calendario según el formato (liga, fase de grupos o llaves). */
+  const generateTournamentSchedule = (tournamentId: string) => {
+    const t = tournaments.find((x) => x.id === tournamentId);
+    return t
+      ? addGenerated(generateSchedule(t, matches))
+      : { ok: false as const, error: "El torneo ya no existe." };
+  };
+  /** Genera la siguiente ronda eliminatoria con los ganadores (o los cruces tras los grupos). */
+  const generateTournamentNextRound = (tournamentId: string) => {
+    const t = tournaments.find((x) => x.id === tournamentId);
+    return t
+      ? addGenerated(generateNextRound(t, matches))
+      : { ok: false as const, error: "El torneo ya no existe." };
+  };
+
+  // ---------- Partidos ----------
+  const saveMatch = (input: MatchInput, id?: string): Result<Match> => {
+    const current = id ? getMatch(id) : undefined;
+    if (id && !current) return { ok: false, errors: { homeId: "El partido ya no existe." } };
+    if (current && current.status !== "programado" && current.status !== "suspendido")
+      return {
+        ok: false,
+        errors: { status: "Solo se reprograman partidos programados o suspendidos." },
+      };
+    const draft: Omit<Match, "id"> = {
+      notes: "",
+      homeSquad: [],
+      awaySquad: [],
+      ...current,
+      ...input,
+      group: input.stage === "grupo" ? input.group : undefined,
+      venue: input.venue.trim(),
+      status: current?.status ?? "programado",
+    };
+    if (current && (current.homeId !== input.homeId || current.awayId !== input.awayId)) {
+      // Cambiar los equipos invalida la convocatoria anterior.
+      if (events.some((e) => e.matchId === id))
+        return { ok: false, errors: { homeId: "El partido ya tiene eventos." } };
+      if (current.homeId !== input.homeId) draft.homeSquad = [];
+      if (current.awayId !== input.awayId) draft.awaySquad = [];
+    }
+    const errors = validateMatch(
+      draft,
+      tournaments.find((t) => t.id === input.tournamentId),
+      matches,
+      id,
+    );
+    if (hasErrors(errors)) return { ok: false, errors };
+    const item = withSyncedScore({ ...draft, id: id ?? uid() }, events);
+    setMatches((p) => (id ? p.map((x) => (x.id === id ? item : x)) : [...p, item]));
+    return { ok: true, item };
+  };
+
+  const deleteMatch = (id: string): ActionResult => {
+    const m = getMatch(id);
+    if (!m) return fail("El partido ya no existe.");
+    if (
+      m.stage === "eliminatoria" &&
+      matches.some(
+        (x) => x.tournamentId === m.tournamentId && x.stage === "eliminatoria" && x.round > m.round,
+      )
+    )
+      return fail("Ya existe la ronda siguiente que depende de este partido.");
+    setMatches((p) => p.filter((x) => x.id !== id));
+    setEvents((p) => p.filter((e) => e.matchId !== id));
+    return { ok: true };
+  };
+
+  const setMatchStatus = (id: string, to: MatchStatus): ActionResult => {
+    const m = getMatch(id);
+    if (!m) return fail("El partido ya no existe.");
+    const error = matchTransitionError(m, to, {
+      tournament: tournaments.find((t) => t.id === m.tournamentId),
+      matches,
+      today: today(),
+    });
+    if (error) return fail(error);
+    replaceMatch(withSyncedScore({ ...m, status: to }, events));
+    return { ok: true };
+  };
+
+  const setSquad = (matchId: string, side: "home" | "away", playerIds: string[]): ActionResult => {
+    const m = getMatch(matchId);
+    if (!m) return fail("El partido ya no existe.");
+    const error = squadError(m, side, playerIds, players, events);
+    if (error) return fail(error);
+    replaceMatch({ ...m, [side === "home" ? "homeSquad" : "awaySquad"]: [...new Set(playerIds)] });
+    return { ok: true };
+  };
+
+  type EventResult =
+    { ok: true } | { ok: false; errors: Partial<Record<keyof EventInput, string>> };
+  const addEvent = (matchId: string, input: EventInput): EventResult => {
+    const m = getMatch(matchId);
+    if (!m) return { ok: false, errors: { type: "El partido ya no existe." } };
+    const clean: EventInput = {
+      ...input,
+      assistPlayerId: input.type === "gol" ? input.assistPlayerId || undefined : undefined,
+      playerInId: input.type === "sustitucion" ? input.playerInId || undefined : undefined,
+    };
+    const errors = eventErrors(m, clean, events);
+    if (hasErrors(errors)) return { ok: false, errors };
+    const next = [...events, { ...clean, id: uid(), matchId }];
+    setEvents(next);
+    replaceMatch(withSyncedScore(m, next));
+    return { ok: true };
+  };
+
+  const removeEvent = (eventId: string): ActionResult => {
+    const e = events.find((x) => x.id === eventId);
+    const m = e ? getMatch(e.matchId) : undefined;
+    if (!e || !m) return fail("El evento ya no existe.");
+    if (!eventsOpen(m))
+      return fail("Solo se editan eventos con el partido en juego o en descanso.");
+    const next = events.filter((x) => x.id !== eventId);
+    setEvents(next);
+    replaceMatch(withSyncedScore(m, next));
+    return { ok: true };
+  };
+
+  const setMatchNotes = (id: string, notes: string): ActionResult => {
+    const m = getMatch(id);
+    if (!m) return fail("El partido ya no existe.");
+    if (notes.length > 500) return fail("Máximo 500 caracteres.");
+    replaceMatch({ ...m, notes: notes.trim() });
+    return { ok: true };
+  };
+
+  /** Penales: solo eliminatorias empatadas, con el partido en juego o en descanso. */
+  const setPenalties = (id: string, home: number, away: number): ActionResult => {
+    const m = getMatch(id);
+    if (!m) return fail("El partido ya no existe.");
+    if (m.stage !== "eliminatoria") return fail("Solo las eliminatorias se definen por penales.");
+    if (!eventsOpen(m)) return fail("El partido debe estar en juego o en descanso.");
+    if (m.homeGoals !== m.awayGoals) return fail("Los penales solo aplican si hay empate.");
+    if (![home, away].every((v) => Number.isInteger(v) && v >= 0 && v <= 30))
+      return fail("Indica penales válidos.");
+    if (home === away) return fail("Los penales no pueden terminar empatados.");
+    replaceMatch({ ...m, homePenalties: home, awayPenalties: away });
     return { ok: true };
   };
 
@@ -174,23 +394,31 @@ function useLeagueState() {
     seasons,
     tournaments,
     matches,
-    getTeam: (id: string) => teams.find((t) => t.id === id),
+    events,
+    getTeam,
+    getMatch,
     createTeam,
     updateTeam,
     deleteTeam,
     savePlayer,
+    deletePlayer,
     saveSeason,
+    deleteSeason,
     saveTournament,
-    saveMatch,
+    deleteTournament,
     setInscription,
     setTournamentStatus,
-    deletePlayer: (id: string) => setPlayers((p) => p.filter((x) => x.id !== id)),
-    deleteSeason: (id: string) => setSeasons((p) => p.filter((x) => x.id !== id)),
-    deleteTournament: (id: string) => {
-      setTournaments((p) => p.filter((x) => x.id !== id));
-      setMatches((p) => p.filter((m) => m.tournamentId !== id));
-    },
-    deleteMatch: (id: string) => setMatches((p) => p.filter((x) => x.id !== id)),
+    setGroups,
+    generateTournamentSchedule,
+    generateTournamentNextRound,
+    saveMatch,
+    deleteMatch,
+    setMatchStatus,
+    setSquad,
+    addEvent,
+    removeEvent,
+    setMatchNotes,
+    setPenalties,
   };
 }
 

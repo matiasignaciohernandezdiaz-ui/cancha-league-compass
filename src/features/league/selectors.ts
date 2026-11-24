@@ -3,7 +3,9 @@
 import { computeStandings, type StandingRow } from "@/features/standings/compute";
 import type {
   Match,
+  MatchEvent,
   Player,
+  PlayerStats,
   PlayerStatus,
   Position,
   TeamRecord,
@@ -17,6 +19,7 @@ export interface LeagueData {
   players: Player[];
   tournaments: Tournament[];
   matches: Match[];
+  events: MatchEvent[];
 }
 
 export const isPlayed = (m: Match) =>
@@ -147,20 +150,111 @@ export function totalRounds(tournament: Tournament, matches: Match[]) {
   return rounds.length ? Math.max(...rounds) : 0;
 }
 
+const upcomingStatuses: Match["status"][] = ["programado", "en-vivo", "descanso"];
+
 export const upcomingMatches = (matches: Match[], n: number) =>
   matches
-    .filter((m) => m.status !== "finalizado" && m.status !== "suspendido")
+    .filter((m) => upcomingStatuses.includes(m.status))
     .sort(byDateAsc)
     .slice(0, n);
 
 export const recentResults = (matches: Match[], n: number) =>
   matches.filter(isPlayed).sort(byDateAsc).reverse().slice(0, n);
 
-export const topScorers = (players: Player[], n: number) =>
-  players
-    .filter((p) => p.stats.goals > 0)
-    .sort((a, b) => b.stats.goals - a.stats.goals || a.lastName.localeCompare(b.lastName, "es"))
+const emptyStats = (): PlayerStats => ({ matches: 0, goals: 0, assists: 0, yellow: 0, red: 0 });
+
+/**
+ * Estadísticas de todos los jugadores derivadas de convocatorias y eventos.
+ * Partidos jugados = partidos finalizados en los que fue convocado.
+ */
+export function statsByPlayer(matches: Match[], events: MatchEvent[]) {
+  const map = new Map<string, PlayerStats>();
+  const get = (id: string) => map.get(id) ?? (map.set(id, emptyStats()), map.get(id)!);
+  const finished = new Set<string>();
+  for (const m of matches) {
+    if (m.status !== "finalizado") continue;
+    finished.add(m.id);
+    for (const id of [...m.homeSquad, ...m.awaySquad]) get(id).matches++;
+  }
+  for (const e of events) {
+    if (!finished.has(e.matchId)) continue; // solo cuentan partidos finalizados (como la tabla)
+    if (e.type === "gol") {
+      get(e.playerId).goals++;
+      if (e.assistPlayerId) get(e.assistPlayerId).assists++;
+    }
+    if (e.type === "amarilla") get(e.playerId).yellow++;
+    if (e.type === "roja") get(e.playerId).red++;
+  }
+  return map;
+}
+
+export const statsOf = (map: Map<string, PlayerStats>, playerId: string) =>
+  map.get(playerId) ?? emptyStats();
+
+/** Goleadores (goles de eventos; los autogoles no cuentan). */
+export function topScorers(players: Player[], matches: Match[], events: MatchEvent[], n: number) {
+  const stats = statsByPlayer(matches, events);
+  return players
+    .map((p) => ({ player: p, goals: statsOf(stats, p.id).goals }))
+    .filter((x) => x.goals > 0)
+    .sort((a, b) => b.goals - a.goals || a.player.lastName.localeCompare(b.player.lastName, "es"))
     .slice(0, n);
+}
+
+/** Eventos de un jugador (como protagonista, asistente o jugador que entra), más recientes primero. */
+export const playerEvents = (events: MatchEvent[], playerId: string) =>
+  events.filter(
+    (e) => e.playerId === playerId || e.assistPlayerId === playerId || e.playerInId === playerId,
+  );
+
+/** ¿El jugador tiene historial (eventos o convocatorias en partidos finalizados)? */
+export const playerHasHistory = (matches: Match[], events: MatchEvent[], playerId: string) =>
+  playerEvents(events, playerId).length > 0 ||
+  matches.some(
+    (m) =>
+      m.status === "finalizado" &&
+      (m.homeSquad.includes(playerId) || m.awaySquad.includes(playerId)),
+  );
+
+export type MatchView = "proximos" | "jugados" | "suspendidos" | "todos";
+const viewStatuses: Record<MatchView, Match["status"][] | null> = {
+  proximos: upcomingStatuses,
+  jugados: ["finalizado"],
+  suspendidos: ["suspendido", "cancelado"],
+  todos: null,
+};
+
+export interface MatchFilter {
+  q: string;
+  view: MatchView;
+  tournamentId: string | "todos";
+  seasonId: string | "todas";
+  teamId: string | "todos";
+  date: string; // "" = cualquier fecha
+}
+
+/** Filtros del módulo Partidos. Próximos en orden ascendente; el resto, más recientes primero. */
+export function filterMatches(
+  matches: Match[],
+  f: MatchFilter,
+  lookup: { tournaments: Tournament[]; teams: TeamRecord[] },
+) {
+  const q = fold(f.q.trim());
+  const statuses = viewStatuses[f.view];
+  const teamName = (id: string) => lookup.teams.find((t) => t.id === id)?.name ?? "";
+  const seasonOf = (id: string) => lookup.tournaments.find((t) => t.id === id)?.seasonId;
+  const list = matches.filter(
+    (m) =>
+      (!statuses || statuses.includes(m.status)) &&
+      (f.tournamentId === "todos" || m.tournamentId === f.tournamentId) &&
+      (f.seasonId === "todas" || seasonOf(m.tournamentId) === f.seasonId) &&
+      (f.teamId === "todos" || m.homeId === f.teamId || m.awayId === f.teamId) &&
+      (!f.date || m.date === f.date) &&
+      (!q || fold(`${teamName(m.homeId)} ${teamName(m.awayId)} ${m.venue}`).includes(q)),
+  );
+  list.sort(byDateAsc);
+  return f.view === "proximos" ? list : list.reverse();
+}
 
 export function dashboardSummary({ teams, players, tournaments, matches }: LeagueData) {
   const played = matches.filter(isPlayed);
@@ -204,7 +298,7 @@ export function weeklyActivity(matches: Match[]) {
 
 /** Registros que dependen de un equipo (para advertir antes de eliminarlo). */
 export function teamAssociations(
-  { players, tournaments, matches }: Omit<LeagueData, "teams">,
+  { players, tournaments, matches }: Pick<LeagueData, "players" | "tournaments" | "matches">,
   teamId: string,
 ) {
   return {
@@ -216,12 +310,21 @@ export function teamAssociations(
 
 /** Elimina un equipo y lo que depende de él (equivalente a las FK de la base de datos). */
 export function removeTeam(data: LeagueData, teamId: string): LeagueData {
+  const matches = data.matches.filter((m) => m.homeId !== teamId && m.awayId !== teamId);
+  const kept = new Set(matches.map((m) => m.id));
   return {
     teams: data.teams.filter((t) => t.id !== teamId),
     players: data.players.filter((p) => p.teamId !== teamId),
-    matches: data.matches.filter((m) => m.homeId !== teamId && m.awayId !== teamId),
+    matches,
+    events: data.events.filter((e) => kept.has(e.matchId)),
     tournaments: data.tournaments.map((t) =>
-      t.teamIds.includes(teamId) ? { ...t, teamIds: t.teamIds.filter((x) => x !== teamId) } : t,
+      t.teamIds.includes(teamId)
+        ? {
+            ...t,
+            teamIds: t.teamIds.filter((x) => x !== teamId),
+            groups: t.groups?.map((g) => g.filter((x) => x !== teamId)),
+          }
+        : t,
     ),
   };
 }

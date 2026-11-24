@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  initialEvents,
   initialMatches,
   initialPlayers,
+  seedScores,
   initialSeasons,
   initialTeams,
   initialTournaments,
@@ -14,6 +16,8 @@ import {
   removeTeam,
   rosterOf,
   standingsFor,
+  statsByPlayer,
+  statsOf,
   teamAssociations,
   teamRecord,
   topScorers,
@@ -26,6 +30,7 @@ const data = {
   players: initialPlayers,
   tournaments: initialTournaments,
   matches: initialMatches,
+  events: initialEvents,
 };
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const halcones = initialTeams[0]!.id;
@@ -38,6 +43,7 @@ describe("semilla de demostración", () => {
       ...initialSeasons,
       ...initialTournaments,
       ...initialMatches,
+      ...initialEvents,
     ].map((x) => x.id);
     expect(ids.every((id) => GUID.test(id))).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
@@ -66,7 +72,11 @@ describe("semilla de demostración", () => {
 
   it("reparte entre los jugadores exactamente los goles de los marcadores", () => {
     for (const t of initialTeams) {
-      const goals = rosterOf(initialPlayers, t.id).reduce((n, p) => n + p.stats.goals, 0);
+      const stats = statsByPlayer(initialMatches, initialEvents);
+      const goals = rosterOf(initialPlayers, t.id).reduce(
+        (n, p) => n + statsOf(stats, p.id).goals,
+        0,
+      );
       expect(goals).toBe(teamRecord(initialTeams, initialMatches, t.id).gf);
     }
   });
@@ -100,9 +110,9 @@ describe("selectores", () => {
   });
 
   it("ordena a los goleadores de mayor a menor", () => {
-    const top = topScorers(initialPlayers, 4);
+    const top = topScorers(initialPlayers, initialMatches, initialEvents, 4);
     expect(top).toHaveLength(4);
-    expect(top[0]!.stats.goals).toBeGreaterThanOrEqual(top[3]!.stats.goals);
+    expect(top[0]!.goals).toBeGreaterThanOrEqual(top[3]!.goals);
   });
 
   it("elimina un equipo con sus jugadores y partidos y lo retira de los torneos", () => {
@@ -112,6 +122,30 @@ describe("selectores", () => {
     expect(next.teams.some((t) => t.id === halcones)).toBe(false);
     expect(teamAssociations(next, halcones)).toEqual({ players: 0, matches: 0, tournaments: [] });
     expect(next.matches).toHaveLength(initialMatches.length - before.matches);
+    const kept = new Set(next.matches.map((m) => m.id));
+    expect(next.events.every((e) => kept.has(e.matchId))).toBe(true);
+  });
+
+  it("los eventos de la semilla reproducen exactamente los marcadores", () => {
+    const played = initialMatches.filter((m) => m.status === "finalizado");
+    expect(played.map((m) => [m.homeGoals, m.awayGoals])).toEqual(seedScores);
+  });
+
+  it("los eventos solo usan jugadores convocados por su equipo", () => {
+    for (const e of initialEvents) {
+      const m = initialMatches.find((x) => x.id === e.matchId)!;
+      const squad = e.teamId === m.homeId ? m.homeSquad : m.awaySquad;
+      expect(squad).toContain(e.playerId);
+      if (e.assistPlayerId) expect(squad).toContain(e.assistPlayerId);
+    }
+  });
+
+  it("partidos jugados de un jugador = partidos finalizados en los que fue convocado", () => {
+    const stats = statsByPlayer(initialMatches, initialEvents);
+    const injured = initialPlayers.find((p) => p.status === "lesionado")!;
+    expect(statsOf(stats, injured.id).matches).toBe(2);
+    const regular = rosterOf(initialPlayers, injured.teamId)[0]!;
+    expect(statsOf(stats, regular.id).matches).toBe(4);
   });
 
   it("devuelve un registro vacío para un equipo sin partidos", () => {

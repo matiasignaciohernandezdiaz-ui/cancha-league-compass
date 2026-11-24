@@ -95,27 +95,68 @@ export function validateTournament(
   return e;
 }
 
+const stageFor: Record<Tournament["format"], Match["stage"][]> = {
+  liga: ["liga"],
+  eliminacion: ["eliminatoria"],
+  grupos: ["grupo", "eliminatoria"],
+};
+
+/** Programación de un partido (equipos, etapa, fecha). El marcador sale de los eventos. */
 export function validateMatch(
   m: Omit<Match, "id">,
   tournament: Tournament | undefined,
+  all: Match[] = [],
+  editingId?: string,
 ): Errors<Match> {
   const e: Errors<Match> = {};
   if (!m.tournamentId || !tournament) e.tournamentId = "Selecciona un torneo.";
+  else if (tournament.status !== "en-curso")
+    e.tournamentId = "Solo se programan partidos en torneos en curso.";
   if (!m.homeId) e.homeId = "Selecciona el equipo local.";
   if (!m.awayId) e.awayId = "Selecciona el equipo visitante.";
   if (m.homeId && m.homeId === m.awayId)
     e.awayId = "Local y visitante deben ser equipos distintos.";
+  if (!Number.isInteger(m.round) || m.round < 1 || m.round > 99)
+    e.round = "La fecha o ronda debe ser un número entre 1 y 99.";
+  if (m.venue.length > 80) e.venue = "Máximo 80 caracteres.";
+  if (!m.date) e.date = "Indica la fecha.";
+  if (!m.time) e.time = "Indica el horario.";
   if (tournament) {
     if (m.homeId && !tournament.teamIds.includes(m.homeId))
       e.homeId = "El equipo no está inscrito en el torneo.";
     if (m.awayId && !tournament.teamIds.includes(m.awayId))
       e.awayId = "El equipo no está inscrito en el torneo.";
+    if (!stageFor[tournament.format].includes(m.stage))
+      e.stage = "La etapa no corresponde al formato del torneo.";
+    if (m.stage === "grupo") {
+      const group = m.group === undefined ? undefined : tournament.groups?.[m.group];
+      if (!group) e.group = "Selecciona un grupo.";
+      else if (!e.homeId && !e.awayId && !(group.includes(m.homeId) && group.includes(m.awayId)))
+        e.awayId = "Ambos equipos deben pertenecer al grupo.";
+    }
+    if (m.date && (m.date < tournament.startDate || m.date > tournament.endDate))
+      e.date = "La fecha debe estar dentro del periodo del torneo.";
   }
-  if (!m.date) e.date = "Indica la fecha.";
-  if (!m.time) e.time = "Indica el horario.";
-  if (m.status === "finalizado" && (m.homeGoals === undefined || m.awayGoals === undefined))
-    e.status = "Un partido finalizado necesita marcador.";
-  if ((m.homeGoals ?? 0) < 0 || (m.awayGoals ?? 0) < 0)
-    e.homeGoals = "Los goles no pueden ser negativos.";
+  const others = all.filter((x) => x.id !== editingId && x.status !== "cancelado");
+  if (m.homeId && m.awayId && m.stage !== "eliminatoria") {
+    const dup = others.some(
+      (x) =>
+        x.tournamentId === m.tournamentId &&
+        x.stage === m.stage &&
+        ((x.homeId === m.homeId && x.awayId === m.awayId) ||
+          (x.homeId === m.awayId && x.awayId === m.homeId)),
+    );
+    if (dup) e.awayId = "Ese enfrentamiento ya está programado en esta etapa.";
+  }
+  if (m.date && !e.homeId && !e.awayId) {
+    const busy = [m.homeId, m.awayId].find((id) =>
+      others.some((x) => x.date === m.date && (x.homeId === id || x.awayId === id)),
+    );
+    if (busy) e.date = "Uno de los equipos ya juega ese día.";
+  }
+  for (const k of ["homePenalties", "awayPenalties"] as const) {
+    const v = m[k];
+    if (v !== undefined && (!Number.isInteger(v) || v < 0 || v > 30)) e[k] = "Valor no válido.";
+  }
   return e;
 }

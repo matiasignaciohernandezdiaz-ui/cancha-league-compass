@@ -26,9 +26,11 @@ export const tournamentStatus: L<TournamentStatus> = {
 };
 export const matchStatus: L<MatchStatus> = {
   programado: { label: "Programado", tone: "secondary" },
-  "en-vivo": { label: "En vivo", tone: "danger" },
+  "en-vivo": { label: "En juego", tone: "danger" },
+  descanso: { label: "Descanso", tone: "warning" },
   finalizado: { label: "Finalizado", tone: "primary" },
   suspendido: { label: "Suspendido", tone: "warning" },
+  cancelado: { label: "Cancelado", tone: "muted" },
 };
 export const formatLabel: Record<TournamentFormat, string> = {
   liga: "Liga (todos contra todos)",

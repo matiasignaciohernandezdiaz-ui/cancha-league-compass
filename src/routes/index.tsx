@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import { StatCard } from "@/components/common/StatCard";
 import { ActivityChart } from "@/components/dashboard/ActivityChart";
-import { MatchRow } from "@/components/dashboard/MatchRow";
+import { MatchLink } from "@/features/matches/components/MatchLink";
 import { StandingsPreview } from "@/components/dashboard/StandingsPreview";
 import { TopScorers } from "@/components/dashboard/TopScorers";
 import { useLeague } from "@/features/league/store";
@@ -147,14 +147,14 @@ function Dashboard() {
         >
           <div className="space-y-3">
             {upcoming.length
-              ? upcoming.map((m) => <MatchRow key={m.id} match={m} />)
+              ? upcoming.map((m) => <MatchLink key={m.id} match={m} />)
               : empty("No hay partidos programados.")}
           </div>
         </Panel>
         <Panel title="Últimos resultados">
           <div className="space-y-3">
             {results.length
-              ? results.map((m) => <MatchRow key={m.id} match={m} />)
+              ? results.map((m) => <MatchLink key={m.id} match={m} />)
               : empty("Aún no hay resultados.")}
           </div>
         </Panel>

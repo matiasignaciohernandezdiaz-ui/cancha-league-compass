@@ -1,10 +1,12 @@
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useLeague } from "@/features/league/store";
+import { playerHasHistory, statsByPlayer, statsOf } from "@/features/league/selectors";
 import type { Player } from "@/features/league/types";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** Un jugador con historial no se elimina (equivale a una FK en SQL): se sugiere cambiar su estado. */
 export function DeletePlayerDialog({
   player,
   onOpenChange,
@@ -14,9 +16,9 @@ export function DeletePlayerDialog({
   onOpenChange: (o: boolean) => void;
   onDeleted?: () => void;
 }) {
-  const { deletePlayer } = useLeague();
-  const s = player?.stats;
-  const hasStats = !!s && s.matches + s.goals + s.assists + s.yellow + s.red > 0;
+  const { deletePlayer, matches, events } = useLeague();
+  const blocked = !!player && playerHasHistory(matches, events, player.id);
+  const s = player ? statsOf(statsByPlayer(matches, events), player.id) : undefined;
   return (
     <ConfirmDialog
       open={!!player}
@@ -24,22 +26,24 @@ export function DeletePlayerDialog({
       title={`¿Eliminar a ${player?.firstName ?? ""} ${player?.lastName ?? ""}?`}
       confirmLabel="Eliminar jugador"
       warning={
-        hasStats && s ? (
+        blocked && s ? (
           <>
-            <p className="font-semibold text-warning">
-              Este jugador tiene estadísticas registradas
-            </p>
+            <p className="font-semibold text-warning">Este jugador tiene historial</p>
             <p className="mt-1">
-              {plural(s.matches, "partido", "partidos")}, {plural(s.goals, "gol", "goles")} y{" "}
-              {plural(s.assists, "asistencia", "asistencias")} dejarán de contarse en goleadores y
-              estadísticas.
+              {plural(s.matches, "partido jugado", "partidos jugados")},{" "}
+              {plural(s.goals, "gol", "goles")} y {plural(s.yellow + s.red, "tarjeta", "tarjetas")}.
+              No se puede eliminar sin alterar resultados: cámbiale el estado.
             </p>
           </>
         ) : undefined
       }
       onConfirm={() => {
         if (!player) return;
-        deletePlayer(player.id);
+        const res = deletePlayer(player.id);
+        if (!res.ok) {
+          toast.error("No se pudo eliminar", { description: res.error });
+          return;
+        }
         toast.success("Jugador eliminado", {
           description: `${player.firstName} ${player.lastName}`,
         });

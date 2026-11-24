@@ -1,7 +1,7 @@
 // DATOS DE DEMOSTRACIÓN — única semilla de la app. Se reemplazará por la API REST.
 // No hay persistencia en servidor. Los id son GUID fijos para que el modelo sea idéntico al de SQL Server.
-import { computeStandings } from "@/features/standings/compute";
-import type { Match, Player, Position, Season, TeamRecord, Tournament } from "./types";
+import { withSyncedScore } from "./match-rules";
+import type { Match, MatchEvent, Player, Position, Season, TeamRecord, Tournament } from "./types";
 
 /** GUID fijo y legible: tipo de entidad + correlativo. */
 const seedId = (kind: number, n: number) =>
@@ -199,30 +199,31 @@ const scores = [
 ];
 const venues = ["Cancha Municipal 1", "Estadio Los Robles", "Complejo Norte"];
 const roundDate = ["2026-10-31", "2026-11-07", "2026-11-14", "2026-11-21", "2026-11-28"];
+const EVENT = 6;
 
-export const initialMatches: Match[] = [
+/** Partidos base (sin convocatoria ni eventos). Los marcadores de `scores` se convierten en eventos de gol. */
+const baseMatches: Match[] = [
   ...pairsByRound.flatMap((pairs, r) =>
-    pairs.map(([h, a], i): Match => {
-      const k = r * 3 + i,
-        s = scores[k];
-      return {
-        id: seedId(MATCH, k + 1),
-        tournamentId: APERTURA,
-        round: r + 1,
-        homeId: h,
-        awayId: a,
-        date: roundDate[r]!,
-        time: ["11:00", "16:00", "18:30"][i]!,
-        venue: venues[i]!,
-        status: s ? "finalizado" : "programado",
-        homeGoals: s?.[0],
-        awayGoals: s?.[1],
-      };
-    }),
+    pairs.map(([h, a], i): Match => ({
+      id: seedId(MATCH, r * 3 + i + 1),
+      tournamentId: APERTURA,
+      stage: "liga",
+      round: r + 1,
+      homeId: h,
+      awayId: a,
+      date: roundDate[r]!,
+      time: ["11:00", "16:00", "18:30"][i]!,
+      venue: venues[i]!,
+      status: scores[r * 3 + i] ? "finalizado" : "programado",
+      notes: "",
+      homeSquad: [],
+      awaySquad: [],
+    })),
   ),
   {
     id: seedId(MATCH, 16),
     tournamentId: COPA,
+    stage: "eliminatoria",
     round: 1,
     homeId: T.halcones,
     awayId: T.cordillera,
@@ -230,10 +231,14 @@ export const initialMatches: Match[] = [
     time: "20:00",
     venue: "Complejo Norte",
     status: "programado",
+    notes: "",
+    homeSquad: [],
+    awaySquad: [],
   },
   {
     id: seedId(MATCH, 17),
     tournamentId: COPA,
+    stage: "eliminatoria",
     round: 1,
     homeId: T.andes,
     awayId: T.estrella,
@@ -241,11 +246,13 @@ export const initialMatches: Match[] = [
     time: "20:00",
     venue: "Cancha Municipal 2",
     status: "programado",
+    notes: "",
+    homeSquad: [],
+    awaySquad: [],
   },
 ];
 
-// Plantillas deterministas. Los goles de cada equipo se reparten entre sus jugadores para que
-// coincidan con los marcadores (hasta que existan eventos de partido, Etapa 6).
+// Plantillas deterministas (14 por equipo). El jugador 4 está lesionado: jugó las primeras fechas.
 const first = [
   "Matías",
   "Javier",
@@ -308,46 +315,97 @@ const nationalities = [
   "Uruguay",
 ];
 const ROSTER_SIZE = 14;
+const INJURED = 4;
 const scorerOrder = [9, 10, 5, 9, 6, 10, 7, 9, 8, 1]; // índices de plantilla: delanteros primero
+const expelled = (i: number, seed: number) => i === 7 && seed % 2 === 0;
 
-const records = computeStandings(allTeamIds, initialMatches);
+const rosters = new Map<string, Player[]>(
+  initialTeams.map((t, teamIndex) => {
+    const seed = teamIndex + 1;
+    const used = new Set<number>();
+    return [
+      t.id,
+      Array.from({ length: ROSTER_SIZE }, (_, i): Player => {
+        let number = i === 0 ? 1 : ((i * 7 + seed) % 29) + 2;
+        while (used.has(number)) number = (number % 99) + 1; // dorsal único por equipo
+        used.add(number);
+        return {
+          id: seedId(PLAYER, teamIndex * ROSTER_SIZE + i + 1),
+          firstName: first[(i + seed * 3) % first.length]!,
+          lastName: last[(i * 5 + seed) % last.length]!,
+          teamId: t.id,
+          position: positions[i % positions.length]!,
+          number,
+          birthDate: `${1990 + ((i * 3) % 14)}-0${(i % 9) + 1}-1${i % 9}`,
+          nationality: nationalities[(i * 3 + seed) % nationalities.length]!,
+          // Expulsado en su último partido → suspendido.
+          status: i === INJURED ? "lesionado" : expelled(i, seed) ? "suspendido" : "activo",
+        };
+      }),
+    ];
+  }),
+);
 
-const players: Player[] = initialTeams.flatMap((t, teamIndex) => {
-  const seed = teamIndex + 1;
-  const rec = records.find((r) => r.teamId === t.id);
-  const goals = new Array<number>(ROSTER_SIZE).fill(0);
-  const assists = new Array<number>(ROSTER_SIZE).fill(0);
-  for (let g = 0; g < (rec?.gf ?? 0); g++) {
-    goals[scorerOrder[(g + seed) % scorerOrder.length]!]!++;
-    assists[scorerOrder[(g + seed + 3) % scorerOrder.length]!]!++;
-  }
-  const used = new Set<number>();
-  return Array.from({ length: ROSTER_SIZE }, (_, i): Player => {
-    let number = i === 0 ? 1 : ((i * 7 + seed) % 29) + 2;
-    while (used.has(number)) number = (number % 99) + 1; // dorsal único por equipo
-    used.add(number);
-    const pj = rec?.pj ?? 0;
-    const red = i === 7 && seed % 2 === 0 ? 1 : 0;
-    return {
-      id: seedId(PLAYER, teamIndex * ROSTER_SIZE + i + 1),
-      firstName: first[(i + seed * 3) % first.length]!,
-      lastName: last[(i * 5 + seed) % last.length]!,
-      teamId: t.id,
-      position: positions[i % positions.length]!,
-      number,
-      birthDate: `${1990 + ((i * 3) % 14)}-0${(i % 9) + 1}-1${i % 9}`,
-      nationality: nationalities[(i * 3 + seed) % nationalities.length]!,
-      // Expulsado en la última fecha → suspendido (coherente con su tarjeta roja).
-      status: i === 4 ? "lesionado" : red ? "suspendido" : "activo",
-      stats: {
-        matches: i === 4 ? Math.max(0, pj - 2) : pj,
-        goals: goals[i]!,
-        assists: assists[i]!,
-        yellow: (i + seed) % 4 === 0 ? 1 : 0,
-        red,
-      },
-    };
-  });
+export const initialPlayers: Player[] = [...rosters.values()].flat();
+
+// Convocatorias y eventos de los partidos jugados, coherentes con los marcadores.
+const played = baseMatches.filter((m) => m.status === "finalizado");
+const playedCount = new Map<string, number>(); // partidos jugados por equipo hasta el momento
+const totalPlayed = (teamId: string) =>
+  played.filter((m) => m.homeId === teamId || m.awayId === teamId).length;
+const goalCount = new Map<string, number>();
+const events: MatchEvent[] = [];
+let eventSeq = 0;
+const addEvent = (e: Omit<MatchEvent, "id">) =>
+  events.push({ ...e, id: seedId(EVENT, ++eventSeq) });
+
+const squads = new Map<string, { home: string[]; away: string[] }>();
+played.forEach((m, k) => {
+  const side = (teamId: string, goals: number, sideIndex: number) => {
+    const seed = initialTeams.findIndex((t) => t.id === teamId) + 1;
+    const roster = rosters.get(teamId)!;
+    const nth = playedCount.get(teamId) ?? 0;
+    playedCount.set(teamId, nth + 1);
+    const squad = roster
+      .filter((_, i) => i !== INJURED || nth < totalPlayed(teamId) - 2)
+      .map((p) => p.id);
+    for (let g = 0; g < goals; g++) {
+      const c = goalCount.get(teamId) ?? 0;
+      goalCount.set(teamId, c + 1);
+      const scorer = roster[scorerOrder[(c + seed) % scorerOrder.length]!]!;
+      let assist = roster[scorerOrder[(c + seed + 3) % scorerOrder.length]!]!;
+      if (assist.id === scorer.id)
+        assist = roster[scorerOrder[(c + seed + 4) % scorerOrder.length]!]!;
+      addEvent({
+        matchId: m.id,
+        type: "gol",
+        minute: 5 + ((k * 37 + g * 23 + sideIndex * 11) % 85),
+        teamId,
+        playerId: scorer.id,
+        assistPlayerId: assist.id === scorer.id ? undefined : assist.id,
+      });
+    }
+    roster.forEach((p, i) => {
+      if (nth === 0 && (i + seed) % 4 === 0)
+        addEvent({ matchId: m.id, type: "amarilla", minute: 30 + i, teamId, playerId: p.id });
+      if (nth === totalPlayed(teamId) - 1 && expelled(i, seed))
+        addEvent({ matchId: m.id, type: "roja", minute: 90, teamId, playerId: p.id });
+    });
+    return squad;
+  };
+  const [hg, ag] = scores[k]!;
+  squads.set(m.id, { home: side(m.homeId, hg!, 0), away: side(m.awayId, ag!, 1) });
 });
 
-export const initialPlayers = players;
+export const initialEvents: MatchEvent[] = events;
+
+export const initialMatches: Match[] = baseMatches.map((m) => {
+  const s = squads.get(m.id);
+  return withSyncedScore(
+    { ...m, homeSquad: s?.home ?? [], awaySquad: s?.away ?? [] },
+    initialEvents,
+  );
+});
+
+/** Comprobación interna: los eventos reproducen los marcadores originales. */
+export const seedScores = scores;

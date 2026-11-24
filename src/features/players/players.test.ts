@@ -51,7 +51,6 @@ describe("edad y validación de jugadores", () => {
     birthDate: "2000-01-01",
     nationality: "Chile",
     status: "activo",
-    stats: { matches: 0, goals: 0, assists: 0, yellow: 0, red: 0 },
   };
 
   it("acepta un jugador válido", () => {

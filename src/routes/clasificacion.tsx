@@ -1,7 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ListOrdered } from "lucide-react";
-import { PageHeader } from "@/components/common/PageHeader";
-import { ModulePlaceholder } from "@/components/common/ModulePlaceholder";
+import { StandingsPage } from "@/features/standings/StandingsPage";
 
 export const Route = createFileRoute("/clasificacion")({
   head: () => ({
@@ -12,21 +10,5 @@ export const Route = createFileRoute("/clasificacion")({
       { property: "og:description", content: "Tabla de posiciones actualizada." },
     ],
   }),
-  component: Page,
+  component: StandingsPage,
 });
-
-function Page() {
-  return (
-    <div className="mx-auto max-w-7xl">
-      <PageHeader
-        eyebrow="CANCHAPRO AI"
-        title="Clasificación"
-        description="Tabla de posiciones actualizada."
-      />
-      <ModulePlaceholder
-        icon={ListOrdered}
-        items={["PJ · G · E · P", "Goles a favor y en contra", "Diferencia de goles", "Puntos"]}
-      />
-    </div>
-  );
-}

@@ -24,15 +24,14 @@ import {
 import { Panel } from "@/components/common/Panel";
 import { StatCard } from "@/components/common/StatCard";
 import { TeamCrest } from "@/components/common/TeamCrest";
-import { MatchRow } from "@/components/dashboard/MatchRow";
-import { StandingsTable } from "@/features/standings/StandingsTable";
+import { TournamentStandings } from "@/features/standings/TournamentStandings";
+import { MatchLink } from "@/features/matches/components/MatchLink";
+import { MatchFormDialog } from "@/features/matches/components/MatchFormDialog";
 import { useLeague, useLookups } from "@/features/league/store";
-import {
-  rosterOf,
-  standingsFor,
-  tournamentMatches,
-  tournamentStats,
-} from "@/features/league/selectors";
+import { rosterOf, tournamentMatches, tournamentStats } from "@/features/league/selectors";
+import { championOf } from "@/features/league/fixtures";
+import { roundLabel } from "@/features/league/match-rules";
+import { GroupsEditor } from "./GroupsEditor";
 import { fmtDate, formatLabel, tournamentStatus } from "@/features/league/labels";
 import {
   formatRuleError,
@@ -50,8 +49,18 @@ import { DeleteTournamentDialog } from "./DeleteTournamentDialog";
 // Misma composición que el perfil de equipo (TeamProfile).
 export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
   const league = useLeague();
-  const { tournaments, teams, players, matches, getTeam, setInscription, setTournamentStatus } =
-    league;
+  const {
+    tournaments,
+    teams,
+    players,
+    matches,
+    getTeam,
+    setInscription,
+    setTournamentStatus,
+    generateTournamentSchedule,
+    generateTournamentNextRound,
+  } = league;
+  const [matchFormOpen, setMatchFormOpen] = useState(false);
   const { season } = useLookups();
   const navigate = useNavigate();
   const [editOpen, setEditOpen] = useState(false);
@@ -80,7 +89,33 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
   const available = teams.filter((x) => !t.teamIds.includes(x.id));
   const enrolledPlayers = t.teamIds.reduce((n, id) => n + rosterOf(players, id).length, 0);
   const rule = formatRuleError(t);
-  const rounds = [...new Set(own.map((m) => m.round))].sort((a, b) => a - b);
+  const initialStage =
+    t.format === "liga" ? "liga" : t.format === "grupos" ? "grupo" : "eliminatoria";
+  const hasInitialSchedule = own.some((m) => m.stage === initialStage);
+  const ko = own.filter((m) => m.stage === "eliminatoria");
+  const canAdvance =
+    t.format !== "liga" &&
+    hasInitialSchedule &&
+    !championOf(t, matches) &&
+    (t.format === "grupos" ? true : ko.length > 0);
+  const showGroupsEditor =
+    t.format === "grupos" &&
+    !own.some((m) => m.stage === "grupo") &&
+    t.status !== "finalizado" &&
+    t.status !== "archivado";
+
+  const generate = () => {
+    const res = generateTournamentSchedule(t.id);
+    if (res.ok)
+      toast.success("Calendario generado", { description: `${res.count} partidos programados` });
+    else toast.error("No se pudo generar", { description: res.error });
+  };
+  const advance = () => {
+    const res = generateTournamentNextRound(t.id);
+    if (res.ok)
+      toast.success("Ronda generada", { description: `${res.count} partidos programados` });
+    else toast.error("Aún no se puede avanzar", { description: res.error });
+  };
 
   const changeStatus = (to: TournamentStatus) => {
     const res = setTournamentStatus(t.id, to);
@@ -105,7 +140,6 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
       >
         <ArrowLeft className="h-4 w-4" /> Torneos
       </Link>
-
       <div className="relative mb-6 overflow-hidden rounded-3xl border border-border bg-hero p-6 md:p-8">
         <div className="pitch-lines absolute inset-0 opacity-50" />
         <div className="relative flex flex-col gap-5 md:flex-row md:items-center">
@@ -152,7 +186,6 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
           </div>
         </div>
       </div>
-
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           label="Equipos inscritos"
@@ -181,7 +214,6 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
           tone="secondary"
         />
       </div>
-
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6">
           <Panel title="Información general">
@@ -289,62 +321,66 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
             )}
           </Panel>
 
+          {showGroupsEditor && (
+            <Panel title="Grupos">
+              <GroupsEditor tournament={t} />
+            </Panel>
+          )}
+
           <Panel title={t.format === "eliminacion" ? "Llaves" : "Clasificación"}>
-            {t.format === "liga" ? (
-              t.teamIds.length ? (
-                <StandingsTable rows={standingsFor(t, matches)} />
-              ) : (
-                <p className="py-10 text-center text-sm text-muted-foreground">
-                  Inscribe equipos para ver la tabla.
-                </p>
-              )
-            ) : t.format === "eliminacion" ? (
-              rounds.length ? (
-                <div className="space-y-4">
-                  {rounds.map((r) => (
-                    <div key={r}>
-                      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        Ronda {r}
-                      </p>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        {own
-                          .filter((m) => m.round === r)
-                          .map((m) => (
-                            <MatchRow key={m.id} match={m} />
-                          ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="py-10 text-center text-sm text-muted-foreground">
-                  Las llaves aparecerán cuando se programen los partidos.
-                </p>
-              )
-            ) : (
-              <p className="py-10 text-center text-sm text-muted-foreground">
-                La tabla por grupos se mostrará cuando se asignen los grupos y se programen los
-                partidos (módulo Partidos).
-              </p>
-            )}
+            <TournamentStandings tournament={t} />
           </Panel>
 
-          <Panel title={`Partidos (${own.length})`}>
+          <Panel
+            title={`Partidos (${own.length})`}
+            action={
+              t.status === "en-curso" ? (
+                <div className="flex flex-wrap justify-end gap-2">
+                  {!hasInitialSchedule && (
+                    <Button size="sm" className="font-bold" onClick={generate}>
+                      Generar calendario
+                    </Button>
+                  )}
+                  {canAdvance && (
+                    <Button size="sm" className="font-bold" onClick={advance}>
+                      {t.format === "grupos" && !own.some((m) => m.stage === "eliminatoria")
+                        ? "Generar cruces"
+                        : "Siguiente ronda"}
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-border"
+                    onClick={() => setMatchFormOpen(true)}
+                  >
+                    Programar
+                  </Button>
+                </div>
+              ) : undefined
+            }
+          >
             {own.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground">
-                Aún no hay partidos programados en este torneo.
+                {t.status === "en-curso"
+                  ? "Genera el calendario o programa partidos manualmente."
+                  : "Activa el torneo para programar sus partidos."}
               </p>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
                 {own.map((m) => (
-                  <MatchRow key={m.id} match={m} />
+                  <MatchLink key={m.id} match={m} caption={roundLabel(m, matches)} />
                 ))}
               </div>
             )}
           </Panel>
         </div>
       </div>
-
+      <MatchFormDialog
+        open={matchFormOpen}
+        onOpenChange={setMatchFormOpen}
+        defaultTournamentId={t.id}
+      />{" "}
       <TournamentFormDialog open={editOpen} onOpenChange={setEditOpen} tournament={t} />
       <DeleteTournamentDialog
         tournament={confirmDelete ? t : null}

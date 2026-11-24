@@ -18,6 +18,7 @@ export type TeamInput = Omit<TeamRecord, "id" | "createdAt" | "short">;
 
 export type Position = "POR" | "DEF" | "MED" | "DEL";
 export type PlayerStatus = "activo" | "lesionado" | "suspendido";
+/** Estadísticas derivadas de convocatorias y eventos (no se guardan). */
 export interface PlayerStats {
   matches: number;
   goals: number;
@@ -36,7 +37,6 @@ export interface Player {
   nationality: string;
   photoUrl?: string | undefined; // data URL local; URL de la API en el futuro
   status: PlayerStatus;
-  stats: PlayerStats;
 }
 
 export type SeasonStatus = "planificada" | "en-curso" | "finalizada";
@@ -65,21 +65,50 @@ export interface Tournament {
   /** Solo formato "grupos": cantidad de grupos y clasificados por grupo. */
   groupCount?: number | undefined;
   qualifiersPerGroup?: number | undefined;
+  /** Solo formato "grupos": equipos de cada grupo (índice 0 = Grupo A). */
+  groups?: string[][] | undefined;
 }
 
-export type MatchStatus = "programado" | "en-vivo" | "finalizado" | "suspendido";
+/** "en-vivo" se muestra como "En juego". */
+export type MatchStatus =
+  "programado" | "en-vivo" | "descanso" | "finalizado" | "suspendido" | "cancelado";
+/** liga: jornada de liga · grupo: fase de grupos · eliminatoria: llaves. */
+export type MatchStage = "liga" | "grupo" | "eliminatoria";
 export interface Match {
   id: string;
   tournamentId: string;
-  round: number;
+  stage: MatchStage;
+  round: number; // jornada (liga/grupo) o ronda de la eliminatoria
+  group?: number | undefined; // índice del grupo (stage "grupo")
   homeId: string;
   awayId: string;
   date: string;
   time: string;
   venue: string;
   status: MatchStatus;
+  /** Marcador calculado a partir de los eventos de gol (no se edita a mano). */
   homeGoals?: number | undefined;
   awayGoals?: number | undefined;
+  /** Penales (solo eliminatorias empatadas). */
+  homePenalties?: number | undefined;
+  awayPenalties?: number | undefined;
+  notes: string;
+  /** Convocados de cada equipo (futura tabla MatchSquads). */
+  homeSquad: string[];
+  awaySquad: string[];
+}
+
+export type MatchEventType = "gol" | "autogol" | "amarilla" | "roja" | "sustitucion";
+/** Evento de partido (futura tabla MatchEvents). Fuente de verdad del marcador y de las estadísticas. */
+export interface MatchEvent {
+  id: string;
+  matchId: string;
+  type: MatchEventType;
+  minute: number;
+  teamId: string; // equipo del jugador protagonista
+  playerId: string; // goleador, amonestado o jugador que sale
+  assistPlayerId?: string | undefined; // solo "gol"
+  playerInId?: string | undefined; // solo "sustitucion": jugador que entra
 }
 
 export type Errors<T> = Partial<Record<keyof T, string>>;

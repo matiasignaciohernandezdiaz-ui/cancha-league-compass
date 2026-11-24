@@ -9,11 +9,13 @@ import { ageLabel } from "../age";
 export function PlayerCard({
   player,
   team,
+  goals,
   onEdit,
   onDelete,
 }: {
   player: Player;
   team: TeamRecord | undefined;
+  goals: number;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -49,7 +51,7 @@ export function PlayerCard({
             <Goal className="h-3 w-3" />
             Goles
           </p>
-          <p className="font-display text-lg font-bold">{player.stats.goals}</p>
+          <p className="font-display text-lg font-bold">{goals}</p>
         </div>
         <div className="rounded-lg bg-surface/60 px-3 py-2">
           <p className="flex items-center gap-1 text-muted-foreground">

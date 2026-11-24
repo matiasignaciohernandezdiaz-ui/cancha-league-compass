@@ -1,4 +1,5 @@
 // Reglas de negocio de los torneos (funciones puras). El backend deberá aplicar las mismas.
+import { pendingStatuses } from "./match-rules";
 import type { Match, Tournament, TournamentStatus } from "./types";
 
 const isPowerOfTwo = (n: number) => n >= 2 && (n & (n - 1)) === 0;
@@ -70,9 +71,8 @@ export const transitionDone: Record<TournamentStatus, string> = {
 };
 
 const pending = (matches: Match[], tournamentId: string) =>
-  matches.filter(
-    (m) => m.tournamentId === tournamentId && (m.status === "programado" || m.status === "en-vivo"),
-  ).length;
+  matches.filter((m) => m.tournamentId === tournamentId && pendingStatuses.includes(m.status))
+    .length;
 
 /** Motivo por el que no se puede pasar al estado indicado (o undefined si se puede). */
 export function transitionError(

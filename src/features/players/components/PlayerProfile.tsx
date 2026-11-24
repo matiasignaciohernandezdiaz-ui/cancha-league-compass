@@ -18,7 +18,19 @@ import { StatCard } from "@/components/common/StatCard";
 import { TeamCrest } from "@/components/common/TeamCrest";
 import { MatchRow } from "@/components/dashboard/MatchRow";
 import { useLeague } from "@/features/league/store";
-import { teamMatches } from "@/features/league/selectors";
+import { playerEvents, statsByPlayer, statsOf } from "@/features/league/selectors";
+import { eventTypeLabel } from "@/features/league/match-rules";
+import type { MatchEvent } from "@/features/league/types";
+
+/** Texto breve del evento desde el punto de vista del jugador. */
+const eventSummary = (e: MatchEvent, playerId: string) =>
+  e.assistPlayerId === playerId
+    ? "Asistencia"
+    : e.playerInId === playerId
+      ? "Ingresa"
+      : e.type === "sustitucion"
+        ? "Sale"
+        : eventTypeLabel[e.type];
 import { fmtDate } from "@/features/league/labels";
 import { positionLabel } from "@/features/league/types";
 import { PlayerAvatar, PlayerStatusBadge } from "./PlayerBits";
@@ -28,7 +40,7 @@ import { DeletePlayerDialog } from "./DeletePlayerDialog";
 
 // Misma composición que el perfil de equipo (TeamProfile).
 export function PlayerProfile({ playerId }: { playerId: string }) {
-  const { players, matches, getTeam } = useLeague();
+  const { players, matches, events, getTeam } = useLeague();
   const navigate = useNavigate();
   const player = players.find((p) => p.id === playerId);
   const [editOpen, setEditOpen] = useState(false);
@@ -49,8 +61,12 @@ export function PlayerProfile({ playerId }: { playerId: string }) {
     );
 
   const team = getTeam(player.teamId);
-  const s = player.stats;
-  const activity = teamMatches(matches, player.teamId).slice(0, 6);
+  const s = statsOf(statsByPlayer(matches, events), player.id);
+  const myEvents = playerEvents(events, player.id);
+  const history = matches
+    .filter((m) => m.homeSquad.includes(player.id) || m.awaySquad.includes(player.id))
+    .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))
+    .slice(0, 8);
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -168,27 +184,35 @@ export function PlayerProfile({ playerId }: { playerId: string }) {
             </div>
           </Panel>
         </div>
-        <Panel title={`Actividad de ${team?.name ?? "su equipo"}`} className="lg:col-span-2">
-          {activity.length === 0 ? (
+        <Panel title="Historial" className="min-w-0 lg:col-span-2">
+          {history.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
-              Su equipo aún no tiene partidos registrados.
+              Aún no ha sido convocado a ningún partido.
             </p>
           ) : (
-            <>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {activity.map((m) => (
-                  <MatchRow key={m.id} match={m} />
-                ))}
-              </div>
-              <p className="mt-4 text-xs text-muted-foreground">
-                Partidos recientes de su equipo. El detalle por jugador estará disponible con los
-                eventos de partido.
-              </p>
-            </>
+            <div className="space-y-3">
+              {history.map((m) => {
+                const own = myEvents.filter((e) => e.matchId === m.id);
+                return (
+                  <Link
+                    key={m.id}
+                    to="/partidos/$matchId"
+                    params={{ matchId: m.id }}
+                    className="block"
+                  >
+                    <MatchRow match={m} />
+                    {own.length > 0 && (
+                      <p className="mt-1.5 px-1 text-xs text-muted-foreground">
+                        {own.map((e) => `${e.minute}' ${eventSummary(e, player.id)}`).join(" · ")}
+                      </p>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
           )}
         </Panel>
       </div>
-
       <PlayerFormDialog open={editOpen} onOpenChange={setEditOpen} player={player} />
       <DeletePlayerDialog
         player={confirmDelete ? player : null}

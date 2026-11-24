@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { LayoutGrid, List, Plus, Search, Trophy } from "lucide-react";
+import { CalendarRange, LayoutGrid, List, Plus, Search, Trophy } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import {
 import { fmtDate, formatLabel, options, tournamentStatus } from "@/features/league/labels";
 import type { Tournament, TournamentFormat } from "@/features/league/types";
 import { TournamentCard } from "./TournamentCard";
+import { SeasonsDialog } from "./SeasonsDialog";
 import { TournamentFormDialog } from "./TournamentFormDialog";
 import { DeleteTournamentDialog } from "./DeleteTournamentDialog";
 import { TournamentBadge, TournamentStatusBadge } from "./TournamentBits";
@@ -32,6 +33,7 @@ export function TournamentsList() {
   const [filter, setFilter] = useState<TournamentFilter>(noFilter);
   const [view, setView] = useState<"grid" | "table">("grid");
   const [formOpen, setFormOpen] = useState(false);
+  const [seasonsOpen, setSeasonsOpen] = useState(false);
   const [editing, setEditing] = useState<Tournament | undefined>();
   const [deleting, setDeleting] = useState<Tournament | null>(null);
 
@@ -56,13 +58,22 @@ export function TournamentsList() {
         title="Torneos"
         description={`${tournaments.length} torneos registrados · ${active} en curso.`}
         actions={
-          <Button
-            onClick={openCreate}
-            disabled={seasons.length === 0}
-            className="rounded-xl font-bold shadow-glow"
-          >
-            <Plus /> Crear torneo
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              className="rounded-xl border-border bg-card/60"
+              onClick={() => setSeasonsOpen(true)}
+            >
+              <CalendarRange /> Temporadas
+            </Button>
+            <Button
+              onClick={openCreate}
+              disabled={seasons.length === 0}
+              className="rounded-xl font-bold shadow-glow"
+            >
+              <Plus /> Crear torneo
+            </Button>
+          </>
         }
       />
 
@@ -246,6 +257,7 @@ export function TournamentsList() {
       )}
 
       <TournamentFormDialog open={formOpen} onOpenChange={setFormOpen} tournament={editing} />
+      <SeasonsDialog open={seasonsOpen} onOpenChange={setSeasonsOpen} />
       <DeleteTournamentDialog tournament={deleting} onOpenChange={(o) => !o && setDeleting(null)} />
     </div>
   );

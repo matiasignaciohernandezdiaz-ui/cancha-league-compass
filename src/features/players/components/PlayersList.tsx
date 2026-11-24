@@ -12,7 +12,12 @@ import {
 } from "@/components/ui/select";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useLeague } from "@/features/league/store";
-import { filterPlayers, type PlayerFilter } from "@/features/league/selectors";
+import {
+  filterPlayers,
+  statsByPlayer,
+  statsOf,
+  type PlayerFilter,
+} from "@/features/league/selectors";
 import { options, playerStatus } from "@/features/league/labels";
 import { positionLabel, type Player, type Position } from "@/features/league/types";
 import { PlayerCard } from "./PlayerCard";
@@ -24,7 +29,8 @@ import { ageLabel } from "../age";
 const noFilter: PlayerFilter = { q: "", teamId: "todos", position: "todas", status: "todos" };
 
 export function PlayersList() {
-  const { players, teams, getTeam } = useLeague();
+  const { players, teams, matches, events, getTeam } = useLeague();
+  const stats = useMemo(() => statsByPlayer(matches, events), [matches, events]);
   const [filter, setFilter] = useState<PlayerFilter>(noFilter);
   const [view, setView] = useState<"grid" | "table">("grid");
   const [formOpen, setFormOpen] = useState(false);
@@ -177,6 +183,7 @@ export function PlayersList() {
               key={p.id}
               player={p}
               team={getTeam(p.teamId)}
+              goals={statsOf(stats, p.id).goals}
               onEdit={() => openEdit(p)}
               onDelete={() => setDeleting(p)}
             />

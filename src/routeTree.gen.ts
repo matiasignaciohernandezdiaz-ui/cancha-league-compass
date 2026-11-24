@@ -22,6 +22,8 @@ import { Route as EquiposIndexRouteImport } from './routes/equipos.index'
 import { Route as EquiposTeamIdRouteImport } from './routes/equipos.$teamId'
 import { Route as JugadoresIndexRouteImport } from './routes/jugadores.index'
 import { Route as JugadoresPlayerIdRouteImport } from './routes/jugadores.$playerId'
+import { Route as PartidosIndexRouteImport } from './routes/partidos.index'
+import { Route as PartidosMatchIdRouteImport } from './routes/partidos.$matchId'
 import { Route as TorneosIndexRouteImport } from './routes/torneos.index'
 import { Route as TorneosTournamentIdRouteImport } from './routes/torneos.$tournamentId'
 
@@ -90,6 +92,16 @@ const JugadoresPlayerIdRoute = JugadoresPlayerIdRouteImport.update({
   path: '/$playerId',
   getParentRoute: () => JugadoresRoute,
 } as any)
+const PartidosIndexRoute = PartidosIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PartidosRoute,
+} as any)
+const PartidosMatchIdRoute = PartidosMatchIdRouteImport.update({
+  id: '/$matchId',
+  path: '/$matchId',
+  getParentRoute: () => PartidosRoute,
+} as any)
 const TorneosIndexRoute = TorneosIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -108,14 +120,16 @@ export interface FileRoutesByFullPath {
   '/equipos': typeof EquiposRouteWithChildren
   '/estadisticas': typeof EstadisticasRoute
   '/jugadores': typeof JugadoresRouteWithChildren
-  '/partidos': typeof PartidosRoute
+  '/partidos': typeof PartidosRouteWithChildren
   '/torneos': typeof TorneosRouteWithChildren
   '/usuarios': typeof UsuariosRoute
   '/equipos/$teamId': typeof EquiposTeamIdRoute
   '/jugadores/$playerId': typeof JugadoresPlayerIdRoute
+  '/partidos/$matchId': typeof PartidosMatchIdRoute
   '/torneos/$tournamentId': typeof TorneosTournamentIdRoute
   '/equipos/': typeof EquiposIndexRoute
   '/jugadores/': typeof JugadoresIndexRoute
+  '/partidos/': typeof PartidosIndexRoute
   '/torneos/': typeof TorneosIndexRoute
 }
 export interface FileRoutesByTo {
@@ -123,13 +137,14 @@ export interface FileRoutesByTo {
   '/clasificacion': typeof ClasificacionRoute
   '/disciplina': typeof DisciplinaRoute
   '/estadisticas': typeof EstadisticasRoute
-  '/partidos': typeof PartidosRoute
   '/usuarios': typeof UsuariosRoute
   '/equipos/$teamId': typeof EquiposTeamIdRoute
   '/jugadores/$playerId': typeof JugadoresPlayerIdRoute
+  '/partidos/$matchId': typeof PartidosMatchIdRoute
   '/torneos/$tournamentId': typeof TorneosTournamentIdRoute
   '/equipos': typeof EquiposIndexRoute
   '/jugadores': typeof JugadoresIndexRoute
+  '/partidos': typeof PartidosIndexRoute
   '/torneos': typeof TorneosIndexRoute
 }
 export interface FileRoutesById {
@@ -140,14 +155,16 @@ export interface FileRoutesById {
   '/equipos': typeof EquiposRouteWithChildren
   '/estadisticas': typeof EstadisticasRoute
   '/jugadores': typeof JugadoresRouteWithChildren
-  '/partidos': typeof PartidosRoute
+  '/partidos': typeof PartidosRouteWithChildren
   '/torneos': typeof TorneosRouteWithChildren
   '/usuarios': typeof UsuariosRoute
   '/equipos/$teamId': typeof EquiposTeamIdRoute
   '/jugadores/$playerId': typeof JugadoresPlayerIdRoute
+  '/partidos/$matchId': typeof PartidosMatchIdRoute
   '/torneos/$tournamentId': typeof TorneosTournamentIdRoute
   '/equipos/': typeof EquiposIndexRoute
   '/jugadores/': typeof JugadoresIndexRoute
+  '/partidos/': typeof PartidosIndexRoute
   '/torneos/': typeof TorneosIndexRoute
 }
 export interface FileRouteTypes {
@@ -164,9 +181,11 @@ export interface FileRouteTypes {
     | '/usuarios'
     | '/equipos/$teamId'
     | '/jugadores/$playerId'
+    | '/partidos/$matchId'
     | '/torneos/$tournamentId'
     | '/equipos/'
     | '/jugadores/'
+    | '/partidos/'
     | '/torneos/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -174,13 +193,14 @@ export interface FileRouteTypes {
     | '/clasificacion'
     | '/disciplina'
     | '/estadisticas'
-    | '/partidos'
     | '/usuarios'
     | '/equipos/$teamId'
     | '/jugadores/$playerId'
+    | '/partidos/$matchId'
     | '/torneos/$tournamentId'
     | '/equipos'
     | '/jugadores'
+    | '/partidos'
     | '/torneos'
   id:
     | '__root__'
@@ -195,9 +215,11 @@ export interface FileRouteTypes {
     | '/usuarios'
     | '/equipos/$teamId'
     | '/jugadores/$playerId'
+    | '/partidos/$matchId'
     | '/torneos/$tournamentId'
     | '/equipos/'
     | '/jugadores/'
+    | '/partidos/'
     | '/torneos/'
   fileRoutesById: FileRoutesById
 }
@@ -208,7 +230,7 @@ export interface RootRouteChildren {
   EquiposRoute: typeof EquiposRouteWithChildren
   EstadisticasRoute: typeof EstadisticasRoute
   JugadoresRoute: typeof JugadoresRouteWithChildren
-  PartidosRoute: typeof PartidosRoute
+  PartidosRoute: typeof PartidosRouteWithChildren
   TorneosRoute: typeof TorneosRouteWithChildren
   UsuariosRoute: typeof UsuariosRoute
 }
@@ -306,6 +328,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JugadoresPlayerIdRouteImport
       parentRoute: typeof JugadoresRoute
     }
+    '/partidos/': {
+      id: '/partidos/'
+      path: '/'
+      fullPath: '/partidos/'
+      preLoaderRoute: typeof PartidosIndexRouteImport
+      parentRoute: typeof PartidosRoute
+    }
+    '/partidos/$matchId': {
+      id: '/partidos/$matchId'
+      path: '/$matchId'
+      fullPath: '/partidos/$matchId'
+      preLoaderRoute: typeof PartidosMatchIdRouteImport
+      parentRoute: typeof PartidosRoute
+    }
     '/torneos/': {
       id: '/torneos/'
       path: '/'
@@ -350,6 +386,20 @@ const JugadoresRouteWithChildren = JugadoresRoute._addFileChildren(
   JugadoresRouteChildren,
 )
 
+interface PartidosRouteChildren {
+  PartidosMatchIdRoute: typeof PartidosMatchIdRoute
+  PartidosIndexRoute: typeof PartidosIndexRoute
+}
+
+const PartidosRouteChildren: PartidosRouteChildren = {
+  PartidosMatchIdRoute: PartidosMatchIdRoute,
+  PartidosIndexRoute: PartidosIndexRoute,
+}
+
+const PartidosRouteWithChildren = PartidosRoute._addFileChildren(
+  PartidosRouteChildren,
+)
+
 interface TorneosRouteChildren {
   TorneosTournamentIdRoute: typeof TorneosTournamentIdRoute
   TorneosIndexRoute: typeof TorneosIndexRoute
@@ -370,7 +420,7 @@ const rootRouteChildren: RootRouteChildren = {
   EquiposRoute: EquiposRouteWithChildren,
   EstadisticasRoute: EstadisticasRoute,
   JugadoresRoute: JugadoresRouteWithChildren,
-  PartidosRoute: PartidosRoute,
+  PartidosRoute: PartidosRouteWithChildren,
   TorneosRoute: TorneosRouteWithChildren,
   UsuariosRoute: UsuariosRoute,
 }
