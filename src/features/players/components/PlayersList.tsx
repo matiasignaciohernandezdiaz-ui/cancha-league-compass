@@ -23,6 +23,7 @@ import { positionLabel, type Player, type Position } from "@/features/league/typ
 import { PlayerCard } from "./PlayerCard";
 import { PlayerFormDialog } from "./PlayerFormDialog";
 import { DeletePlayerDialog } from "./DeletePlayerDialog";
+import { useCan } from "@/features/auth/useCan";
 import { PlayerAvatar, PlayerStatusBadge } from "./PlayerBits";
 import { ageLabel } from "../age";
 
@@ -31,6 +32,11 @@ const noFilter: PlayerFilter = { q: "", teamId: "todos", position: "todas", stat
 export function PlayersList() {
   const { players, teams, matches, events, getTeam } = useLeague();
   const stats = useMemo(() => statsByPlayer(matches, events), [matches, events]);
+  const canDo = useCan();
+  const creatableTeams = teams.filter((t) => canDo("player.create", { teamId: t.id }));
+  const canEdit = (p: Player) => canDo("player.edit", { teamId: p.teamId });
+  const canDelete = (p: Player) => canDo("player.delete", { teamId: p.teamId });
+  const showAge = (p: Player) => canDo("personal.view", { teamId: p.teamId });
   const [filter, setFilter] = useState<PlayerFilter>(noFilter);
   const [view, setView] = useState<"grid" | "table">("grid");
   const [formOpen, setFormOpen] = useState(false);
@@ -57,13 +63,11 @@ export function PlayersList() {
         title="Jugadores"
         description={`${players.length} jugadores registrados en ${teams.length} equipos.`}
         actions={
-          <Button
-            onClick={openCreate}
-            disabled={teams.length === 0}
-            className="rounded-xl font-bold shadow-glow"
-          >
-            <Plus /> Registrar jugador
-          </Button>
+          creatableTeams.length > 0 && (
+            <Button onClick={openCreate} className="rounded-xl font-bold shadow-glow">
+              <Plus /> Registrar jugador
+            </Button>
+          )
         }
       />
 
@@ -166,7 +170,7 @@ export function PlayersList() {
             <Button variant="outline" className="mt-5" onClick={() => setFilter(noFilter)}>
               Limpiar filtros
             </Button>
-          ) : teams.length ? (
+          ) : creatableTeams.length ? (
             <Button className="mt-5 font-bold" onClick={openCreate}>
               <Plus /> Registrar jugador
             </Button>
@@ -184,8 +188,9 @@ export function PlayersList() {
               player={p}
               team={getTeam(p.teamId)}
               goals={statsOf(stats, p.id).goals}
-              onEdit={() => openEdit(p)}
-              onDelete={() => setDeleting(p)}
+              showAge={showAge(p)}
+              onEdit={canEdit(p) ? () => openEdit(p) : undefined}
+              onDelete={canDelete(p) ? () => setDeleting(p) : undefined}
             />
           ))}
         </div>
@@ -223,7 +228,9 @@ export function PlayersList() {
                     <td className="p-4 text-muted-foreground">{team?.name ?? "—"}</td>
                     <td className="p-4 text-muted-foreground">{positionLabel[p.position]}</td>
                     <td className="p-4 font-display text-lg font-bold">{p.number}</td>
-                    <td className="p-4 text-muted-foreground">{ageLabel(p.birthDate)}</td>
+                    <td className="p-4 text-muted-foreground">
+                      {showAge(p) ? ageLabel(p.birthDate) : "—"}
+                    </td>
                     <td className="p-4 text-muted-foreground">{p.nationality || "—"}</td>
                     <td className="p-4">
                       <PlayerStatusBadge status={p.status} />
@@ -235,17 +242,21 @@ export function PlayersList() {
                             Ver
                           </Link>
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => openEdit(p)}>
-                          Editar
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => setDeleting(p)}
-                        >
-                          Eliminar
-                        </Button>
+                        {canEdit(p) && (
+                          <Button size="sm" variant="ghost" onClick={() => openEdit(p)}>
+                            Editar
+                          </Button>
+                        )}
+                        {canDelete(p) && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => setDeleting(p)}
+                          >
+                            Eliminar
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -260,7 +271,7 @@ export function PlayersList() {
         open={formOpen}
         onOpenChange={setFormOpen}
         player={editing}
-        defaultTeamId={filter.teamId === "todos" ? undefined : filter.teamId}
+        defaultTeamId={filter.teamId === "todos" ? creatableTeams[0]?.id : filter.teamId}
       />
       <DeletePlayerDialog player={deleting} onOpenChange={(o) => !o && setDeleting(null)} />
     </div>

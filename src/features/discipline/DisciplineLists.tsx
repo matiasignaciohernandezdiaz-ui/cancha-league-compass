@@ -13,12 +13,14 @@ import {
   type SanctionRecord,
 } from "@/features/league/discipline-rules";
 import type { Fine } from "@/features/league/types";
+import { useCan } from "@/features/auth/useCan";
 
 const row = "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-surface/50 p-3";
 
 /** Sanciones automáticas y manuales con su avance (informativo). */
 export function SanctionList({ records, empty }: { records: SanctionRecord[]; empty: string }) {
   const { players, matches, tournaments, deleteSanction } = useLeague();
+  const manage = useCan()("discipline.manage");
   const [deleting, setDeleting] = useState<SanctionRecord | null>(null);
   if (records.length === 0)
     return <p className="py-6 text-center text-sm text-muted-foreground">{empty}</p>;
@@ -52,7 +54,7 @@ export function SanctionList({ records, empty }: { records: SanctionRecord[]; em
             <Pill tone={pr.completed ? "primary" : "warning"}>
               {pr.completed ? "Cumplida" : `Faltan ${pr.remaining}`}
             </Pill>
-            {s.kind === "manual" && (
+            {s.kind === "manual" && manage && (
               <Button
                 size="icon"
                 variant="ghost"
@@ -73,8 +75,9 @@ export function SanctionList({ records, empty }: { records: SanctionRecord[]; em
         confirmLabel="Eliminar sanción"
         onConfirm={() => {
           if (!deleting) return;
-          deleteSanction(deleting.id);
-          toast.success("Sanción eliminada", { description: deleting.reason });
+          const res = deleteSanction(deleting.id);
+          if (res.ok) toast.success("Sanción eliminada", { description: deleting.reason });
+          else toast.error("No se pudo eliminar", { description: res.error });
         }}
       />
     </div>
@@ -84,6 +87,7 @@ export function SanctionList({ records, empty }: { records: SanctionRecord[]; em
 /** Multas con su estado (pendiente/pagada). */
 export function FineList({ fines, empty }: { fines: Fine[]; empty: string }) {
   const { players, getTeam, setFineStatus, deleteFine } = useLeague();
+  const manage = useCan()("discipline.manage");
   const [deleting, setDeleting] = useState<Fine | null>(null);
   if (fines.length === 0)
     return <p className="py-6 text-center text-sm text-muted-foreground">{empty}</p>;
@@ -104,26 +108,34 @@ export function FineList({ fines, empty }: { fines: Fine[]; empty: string }) {
             </div>
             <span className="font-display text-lg font-extrabold">{formatCLP(f.amount)}</span>
             <Pill tone={paid ? "primary" : "warning"}>{paid ? "Pagada" : "Pendiente"}</Pill>
-            <Button
-              size="sm"
-              variant="outline"
-              className="border-border"
-              onClick={() => {
-                setFineStatus(f.id, paid ? "pendiente" : "pagada");
-                toast.success(paid ? "Multa marcada como pendiente" : "Multa marcada como pagada");
-              }}
-            >
-              {paid ? "Marcar pendiente" : "Marcar pagada"}
-            </Button>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="h-8 w-8 text-destructive hover:text-destructive"
-              onClick={() => setDeleting(f)}
-              aria-label="Eliminar multa"
-            >
-              <Trash2 />
-            </Button>
+            {manage && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-border"
+                onClick={() => {
+                  const res = setFineStatus(f.id, paid ? "pendiente" : "pagada");
+                  if (res.ok)
+                    toast.success(
+                      paid ? "Multa marcada como pendiente" : "Multa marcada como pagada",
+                    );
+                  else toast.error("No se pudo cambiar", { description: res.error });
+                }}
+              >
+                {paid ? "Marcar pendiente" : "Marcar pagada"}
+              </Button>
+            )}
+            {manage && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8 text-destructive hover:text-destructive"
+                onClick={() => setDeleting(f)}
+                aria-label="Eliminar multa"
+              >
+                <Trash2 />
+              </Button>
+            )}
           </div>
         );
       })}
@@ -134,8 +146,9 @@ export function FineList({ fines, empty }: { fines: Fine[]; empty: string }) {
         confirmLabel="Eliminar multa"
         onConfirm={() => {
           if (!deleting) return;
-          deleteFine(deleting.id);
-          toast.success("Multa eliminada", { description: formatCLP(deleting.amount) });
+          const res = deleteFine(deleting.id);
+          if (res.ok) toast.success("Multa eliminada", { description: formatCLP(deleting.amount) });
+          else toast.error("No se pudo eliminar", { description: res.error });
         }}
       />
     </div>

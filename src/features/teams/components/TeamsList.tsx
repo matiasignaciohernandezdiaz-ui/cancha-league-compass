@@ -18,10 +18,14 @@ import type { TeamRecord, TeamStatus } from "../types";
 import { TeamCard, formatLongDate } from "./TeamCard";
 import { TeamFormDialog } from "./TeamFormDialog";
 import { DeleteTeamDialog } from "./DeleteTeamDialog";
+import { useCan } from "@/features/auth/useCan";
 import { TeamStatusBadge, teamStatusOptions } from "./TeamStatusBadge";
 
 export function TeamsList() {
   const { teams, players } = useLeague();
+  const canDo = useCan();
+  const canEdit = (t: TeamRecord) => canDo("team.edit", { teamId: t.id });
+  const canDelete = (t: TeamRecord) => canDo("team.delete", { teamId: t.id });
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<TeamStatus | "todos">("todos");
   const [view, setView] = useState<"grid" | "table">("grid");
@@ -55,9 +59,11 @@ export function TeamsList() {
         title="Equipos"
         description={`${teams.length} equipos registrados en la liga.`}
         actions={
-          <Button onClick={openCreate} className="rounded-xl font-bold shadow-glow">
-            <Plus /> Registrar equipo
-          </Button>
+          canDo("team.create") && (
+            <Button onClick={openCreate} className="rounded-xl font-bold shadow-glow">
+              <Plus /> Registrar equipo
+            </Button>
+          )
         }
       />
 
@@ -131,9 +137,11 @@ export function TeamsList() {
               Limpiar filtros
             </Button>
           ) : (
-            <Button className="mt-5 font-bold" onClick={openCreate}>
-              <Plus /> Registrar equipo
-            </Button>
+            canDo("team.create") && (
+              <Button className="mt-5 font-bold" onClick={openCreate}>
+                <Plus /> Registrar equipo
+              </Button>
+            )
           )}
         </div>
       ) : view === "grid" ? (
@@ -142,8 +150,8 @@ export function TeamsList() {
             <TeamCard
               key={t.id}
               team={t}
-              onEdit={() => openEdit(t)}
-              onDelete={() => setDeleting(t)}
+              onEdit={canEdit(t) ? () => openEdit(t) : undefined}
+              onDelete={canDelete(t) ? () => setDeleting(t) : undefined}
             />
           ))}
         </div>
@@ -184,17 +192,21 @@ export function TeamsList() {
                           Ver
                         </Link>
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => openEdit(t)}>
-                        Editar
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => setDeleting(t)}
-                      >
-                        Eliminar
-                      </Button>
+                      {canEdit(t) && (
+                        <Button size="sm" variant="ghost" onClick={() => openEdit(t)}>
+                          Editar
+                        </Button>
+                      )}
+                      {canDelete(t) && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => setDeleting(t)}
+                        >
+                          Eliminar
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>

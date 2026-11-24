@@ -39,11 +39,13 @@ import { PlayerAvatar, PlayerStatusBadge } from "./PlayerBits";
 import { ageLabel } from "../age";
 import { PlayerFormDialog } from "./PlayerFormDialog";
 import { DeletePlayerDialog } from "./DeletePlayerDialog";
+import { useCan } from "@/features/auth/useCan";
 
 // Misma composición que el perfil de equipo (TeamProfile).
 export function PlayerProfile({ playerId }: { playerId: string }) {
   const { players, matches, events, sanctions, fines, getTeam } = useLeague();
   const navigate = useNavigate();
+  const canDo = useCan();
   const player = players.find((p) => p.id === playerId);
   const [editOpen, setEditOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -63,6 +65,7 @@ export function PlayerProfile({ playerId }: { playerId: string }) {
     );
 
   const team = getTeam(player.teamId);
+  const showPersonal = canDo("personal.view", { teamId: player.teamId });
   const s = statsOf(statsByPlayer(matches, events), player.id);
   const myEvents = playerEvents(events, player.id);
   const history = matches
@@ -100,27 +103,33 @@ export function PlayerProfile({ playerId }: { playerId: string }) {
                 <Flag className="h-4 w-4" />
                 {player.nationality || "Sin nacionalidad"}
               </span>
-              <span className="flex items-center gap-1.5">
-                <CalendarDays className="h-4 w-4" />
-                {ageLabel(player.birthDate)}
-              </span>
+              {showPersonal && (
+                <span className="flex items-center gap-1.5">
+                  <CalendarDays className="h-4 w-4" />
+                  {ageLabel(player.birthDate)}
+                </span>
+              )}
             </div>
           </div>
           <div className="flex gap-2">
-            <Button
-              variant="outline"
-              className="border-border bg-card/60"
-              onClick={() => setEditOpen(true)}
-            >
-              <Pencil /> Editar
-            </Button>
-            <Button
-              variant="outline"
-              className="border-border bg-card/60 text-destructive hover:text-destructive"
-              onClick={() => setConfirmDelete(true)}
-            >
-              <Trash2 /> Eliminar
-            </Button>
+            {canDo("player.edit", { teamId: player.teamId }) && (
+              <Button
+                variant="outline"
+                className="border-border bg-card/60"
+                onClick={() => setEditOpen(true)}
+              >
+                <Pencil /> Editar
+              </Button>
+            )}
+            {canDo("player.delete", { teamId: player.teamId }) && (
+              <Button
+                variant="outline"
+                className="border-border bg-card/60 text-destructive hover:text-destructive"
+                onClick={() => setConfirmDelete(true)}
+              >
+                <Trash2 /> Eliminar
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -149,8 +158,8 @@ export function PlayerProfile({ playerId }: { playerId: string }) {
           <Panel title="Datos personales">
             <dl className="space-y-2 text-sm">
               <Row k="Nombre" v={`${player.firstName} ${player.lastName}`} />
-              <Row k="Nacimiento" v={fmtDate(player.birthDate)} />
-              <Row k="Edad" v={ageLabel(player.birthDate)} />
+              {showPersonal && <Row k="Nacimiento" v={fmtDate(player.birthDate)} />}
+              {showPersonal && <Row k="Edad" v={ageLabel(player.birthDate)} />}
               <Row k="Nacionalidad" v={player.nationality || "—"} />
               <Row k="Posición" v={positionLabel[player.position]} />
               <Row k="Dorsal" v={player.number} />
@@ -191,7 +200,12 @@ export function PlayerProfile({ playerId }: { playerId: string }) {
                 )}
                 empty="Sin sanciones."
               />
-              <FineList fines={fines.filter((f) => f.playerId === player.id)} empty="Sin multas." />
+              {canDo("fines.view", { teamId: player.teamId }) && (
+                <FineList
+                  fines={fines.filter((f) => f.playerId === player.id)}
+                  empty="Sin multas."
+                />
+              )}
             </div>
           </Panel>
         </div>

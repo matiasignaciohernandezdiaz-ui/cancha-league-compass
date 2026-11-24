@@ -1,6 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, CalendarDays, CalendarX2, Clock, MapPin, Pencil, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  CalendarX2,
+  Clock,
+  MapPin,
+  Pencil,
+  Trash2,
+  UserCheck,
+} from "lucide-react";
+import { useCan, useVisibleTournaments } from "@/features/auth/useCan";
+import { AccessDenied } from "@/components/common/AccessDenied";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,7 +45,8 @@ const doneLabel: Record<MatchStatus, string> = {
 
 /** Centro de gestión del partido (misma composición que los perfiles existentes). */
 export function MatchCenter({ matchId }: { matchId: string }) {
-  const { matches, getMatch, getTeam, setMatchStatus, setMatchNotes, setPenalties } = useLeague();
+  const { matches, users, getMatch, getTeam, setMatchStatus, setMatchNotes, setPenalties } =
+    useLeague();
   const { tournament } = useLookups();
   const navigate = useNavigate();
   const m = getMatch(matchId);
@@ -48,6 +60,10 @@ export function MatchCenter({ matchId }: { matchId: string }) {
     [m?.homePenalties, m?.awayPenalties],
   );
 
+  const canDo = useCan();
+  const visible = useVisibleTournaments();
+  if (m && !visible.some((x) => x.id === m.tournamentId))
+    return <AccessDenied message="Este partido pertenece a un torneo que aún no es público." />;
   if (!m)
     return (
       <div className="mx-auto flex max-w-xl flex-col items-center py-20 text-center">
@@ -67,8 +83,15 @@ export function MatchCenter({ matchId }: { matchId: string }) {
     away = getTeam(m.awayId);
   const hasScore = m.homeGoals !== undefined;
   const reschedulable = m.status === "programado" || m.status === "suspendido";
+  const operate = canDo("match.operate", { match: m });
+  const schedule = canDo("match.schedule");
+  const referee = users.find((u) => u.id === m.refereeId);
   const showPenalties =
-    m.stage === "eliminatoria" && hasScore && m.homeGoals === m.awayGoals && eventsOpen(m);
+    operate &&
+    m.stage === "eliminatoria" &&
+    hasScore &&
+    m.homeGoals === m.awayGoals &&
+    eventsOpen(m);
 
   const changeStatus = (to: MatchStatus) => {
     const res = setMatchStatus(m.id, to);
@@ -124,7 +147,7 @@ export function MatchCenter({ matchId }: { matchId: string }) {
               )}
             </div>
             <div className="flex flex-wrap gap-2">
-              {nextMatchStatuses[m.status].map((to) => (
+              {(operate ? nextMatchStatuses[m.status] : []).map((to) => (
                 <Button
                   key={to}
                   variant={to === "en-vivo" || to === "finalizado" ? "default" : "outline"}
@@ -138,7 +161,7 @@ export function MatchCenter({ matchId }: { matchId: string }) {
                   {matchTransitionLabel(m.status, to)}
                 </Button>
               ))}
-              {reschedulable && (
+              {reschedulable && schedule && (
                 <Button
                   variant="outline"
                   className="border-border bg-card/60"
@@ -147,13 +170,15 @@ export function MatchCenter({ matchId }: { matchId: string }) {
                   <Pencil /> Editar
                 </Button>
               )}
-              <Button
-                variant="outline"
-                className="border-border bg-card/60 text-destructive hover:text-destructive"
-                onClick={() => setConfirmDelete(true)}
-              >
-                <Trash2 /> Eliminar
-              </Button>
+              {schedule && (
+                <Button
+                  variant="outline"
+                  className="border-border bg-card/60 text-destructive hover:text-destructive"
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  <Trash2 /> Eliminar
+                </Button>
+              )}
             </div>
           </div>
 
@@ -184,6 +209,10 @@ export function MatchCenter({ matchId }: { matchId: string }) {
             <span className="flex items-center gap-1.5">
               <MapPin className="h-4 w-4" />
               {m.venue || "Sede por definir"}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <UserCheck className="h-4 w-4" />
+              {referee ? `Árbitro: ${referee.name}` : "Árbitro sin asignar"}
             </span>
           </div>
         </div>
@@ -223,30 +252,35 @@ export function MatchCenter({ matchId }: { matchId: string }) {
               </Button>
             </Panel>
           )}
-          <Panel title="Observaciones">
-            <Textarea
-              rows={4}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Incidencias, árbitro, clima…"
-              aria-label="Observaciones del partido"
-            />
-            <div className="mt-3 flex items-center justify-between gap-2">
-              <span className="text-xs text-muted-foreground">{notes.length}/500</span>
-              <Button
-                size="sm"
-                className="font-bold"
-                disabled={notes.trim() === m.notes}
-                onClick={() => {
-                  const res = setMatchNotes(m.id, notes);
-                  if (res.ok) toast.success("Observaciones guardadas");
-                  else toast.error("No se pudo guardar", { description: res.error });
-                }}
-              >
-                Guardar
-              </Button>
-            </div>
-          </Panel>
+          {canDo("notes.view") && (
+            <Panel title="Observaciones">
+              <Textarea
+                rows={4}
+                value={notes}
+                readOnly={!operate}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={operate ? "Incidencias, árbitro, clima…" : "Sin observaciones."}
+                aria-label="Observaciones del partido"
+              />
+              {operate && (
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground">{notes.length}/500</span>
+                  <Button
+                    size="sm"
+                    className="font-bold"
+                    disabled={notes.trim() === m.notes}
+                    onClick={() => {
+                      const res = setMatchNotes(m.id, notes);
+                      if (res.ok) toast.success("Observaciones guardadas");
+                      else toast.error("No se pudo guardar", { description: res.error });
+                    }}
+                  >
+                    Guardar
+                  </Button>
+                </div>
+              )}
+            </Panel>
+          )}
         </div>
         <div className="min-w-0 space-y-6 lg:col-span-2">
           <MatchEventsPanel match={m} />

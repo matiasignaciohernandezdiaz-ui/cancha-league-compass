@@ -10,14 +10,18 @@ export function PlayerCard({
   player,
   team,
   goals,
+  showAge = true,
   onEdit,
   onDelete,
 }: {
   player: Player;
   team: TeamRecord | undefined;
   goals: number;
-  onEdit: () => void;
-  onDelete: () => void;
+  /** La edad es un dato personal: se oculta según permisos. */
+  showAge?: boolean;
+  /** Si no se pasan, el botón no se muestra (permisos). */
+  onEdit?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
 }) {
   const name = `${player.firstName} ${player.lastName}`;
   return (
@@ -58,7 +62,7 @@ export function PlayerCard({
             <Cake className="h-3 w-3" />
             Edad
           </p>
-          <p className="mt-1 font-semibold">{ageLabel(player.birthDate)}</p>
+          <p className="mt-1 font-semibold">{showAge ? ageLabel(player.birthDate) : "—"}</p>
         </div>
       </div>
       <div className="mt-4 flex gap-2">
@@ -67,24 +71,28 @@ export function PlayerCard({
             <Eye /> Ver perfil
           </Link>
         </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className="border-border"
-          onClick={onEdit}
-          aria-label={`Editar ${name}`}
-        >
-          <Pencil />
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className="border-border text-destructive hover:text-destructive"
-          onClick={onDelete}
-          aria-label={`Eliminar ${name}`}
-        >
-          <Trash2 />
-        </Button>
+        {onEdit && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-border"
+            onClick={onEdit}
+            aria-label={`Editar ${name}`}
+          >
+            <Pencil />
+          </Button>
+        )}
+        {onDelete && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-border text-destructive hover:text-destructive"
+            onClick={onDelete}
+            aria-label={`Eliminar ${name}`}
+          >
+            <Trash2 />
+          </Button>
+        )}
       </div>
     </article>
   );

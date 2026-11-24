@@ -15,12 +15,17 @@ import { useLeague } from "@/features/league/store";
 import { mainTournament } from "@/features/league/selectors";
 import { formatLabel, tournamentStatus } from "@/features/league/labels";
 import { TournamentStandings } from "./TournamentStandings";
+import { useVisibleTournaments } from "@/features/auth/useCan";
 
 /** Módulo Clasificación: tabla del torneo elegido, calculada solo con partidos finalizados. */
 export function StandingsPage() {
-  const { tournaments } = useLeague();
-  const [selected, setSelected] = useState<string | undefined>(
-    () => mainTournament(tournaments)?.id ?? tournaments[0]?.id,
+  const { currentUser } = useLeague();
+  const tournaments = useVisibleTournaments();
+  const pref = currentUser?.preferences.defaultTournamentId;
+  const [selected, setSelected] = useState<string | undefined>(() =>
+    pref && tournaments.some((t) => t.id === pref)
+      ? pref
+      : (mainTournament(tournaments)?.id ?? tournaments[0]?.id),
   );
   const t = tournaments.find((x) => x.id === selected) ?? tournaments[0];
 

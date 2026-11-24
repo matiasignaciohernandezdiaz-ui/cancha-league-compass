@@ -13,10 +13,12 @@ import { TeamStatusBadge } from "./TeamStatusBadge";
 import { formatLongDate } from "./TeamCard";
 import { TeamFormDialog } from "./TeamFormDialog";
 import { DeleteTeamDialog } from "./DeleteTeamDialog";
+import { useCan } from "@/features/auth/useCan";
 
 export function TeamProfile({ teamId }: { teamId: string }) {
   const { getTeam, teams, players, matches, events } = useLeague();
   const navigate = useNavigate();
+  const canDo = useCan();
   const team = getTeam(teamId);
   const [editOpen, setEditOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -69,20 +71,24 @@ export function TeamProfile({ teamId }: { teamId: string }) {
             </div>
           </div>
           <div className="flex gap-2">
-            <Button
-              variant="outline"
-              className="border-border bg-card/60"
-              onClick={() => setEditOpen(true)}
-            >
-              <Pencil /> Editar
-            </Button>
-            <Button
-              variant="outline"
-              className="border-border bg-card/60 text-destructive hover:text-destructive"
-              onClick={() => setConfirmDelete(true)}
-            >
-              <Trash2 /> Eliminar
-            </Button>
+            {canDo("team.edit", { teamId: team.id }) && (
+              <Button
+                variant="outline"
+                className="border-border bg-card/60"
+                onClick={() => setEditOpen(true)}
+              >
+                <Pencil /> Editar
+              </Button>
+            )}
+            {canDo("team.delete", { teamId: team.id }) && (
+              <Button
+                variant="outline"
+                className="border-border bg-card/60 text-destructive hover:text-destructive"
+                onClick={() => setConfirmDelete(true)}
+              >
+                <Trash2 /> Eliminar
+              </Button>
+            )}
           </div>
         </div>
       </div>

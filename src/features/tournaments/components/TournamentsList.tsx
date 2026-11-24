@@ -19,6 +19,7 @@ import {
 } from "@/features/league/selectors";
 import { fmtDate, formatLabel, options, tournamentStatus } from "@/features/league/labels";
 import type { Tournament, TournamentFormat } from "@/features/league/types";
+import { useCan, useVisibleTournaments } from "@/features/auth/useCan";
 import { TournamentCard } from "./TournamentCard";
 import { SeasonsDialog } from "./SeasonsDialog";
 import { TournamentFormDialog } from "./TournamentFormDialog";
@@ -28,7 +29,9 @@ import { TournamentBadge, TournamentStatusBadge } from "./TournamentBits";
 const noFilter: TournamentFilter = { q: "", seasonId: "todas", format: "todos", status: "todos" };
 
 export function TournamentsList() {
-  const { tournaments, seasons, matches } = useLeague();
+  const { seasons, matches } = useLeague();
+  const tournaments = useVisibleTournaments();
+  const manage = useCan()("competition.manage");
   const { season } = useLookups();
   const [filter, setFilter] = useState<TournamentFilter>(noFilter);
   const [view, setView] = useState<"grid" | "table">("grid");
@@ -58,22 +61,24 @@ export function TournamentsList() {
         title="Torneos"
         description={`${tournaments.length} torneos registrados · ${active} en curso.`}
         actions={
-          <>
-            <Button
-              variant="outline"
-              className="rounded-xl border-border bg-card/60"
-              onClick={() => setSeasonsOpen(true)}
-            >
-              <CalendarRange /> Temporadas
-            </Button>
-            <Button
-              onClick={openCreate}
-              disabled={seasons.length === 0}
-              className="rounded-xl font-bold shadow-glow"
-            >
-              <Plus /> Crear torneo
-            </Button>
-          </>
+          manage && (
+            <>
+              <Button
+                variant="outline"
+                className="rounded-xl border-border bg-card/60"
+                onClick={() => setSeasonsOpen(true)}
+              >
+                <CalendarRange /> Temporadas
+              </Button>
+              <Button
+                onClick={openCreate}
+                disabled={seasons.length === 0}
+                className="rounded-xl font-bold shadow-glow"
+              >
+                <Plus /> Crear torneo
+              </Button>
+            </>
+          )
         }
       />
 
@@ -175,9 +180,11 @@ export function TournamentsList() {
               Limpiar filtros
             </Button>
           ) : (
-            <Button className="mt-5 font-bold" onClick={openCreate}>
-              <Plus /> Crear torneo
-            </Button>
+            manage && (
+              <Button className="mt-5 font-bold" onClick={openCreate}>
+                <Plus /> Crear torneo
+              </Button>
+            )
           )}
         </div>
       ) : view === "grid" ? (
@@ -191,8 +198,7 @@ export function TournamentsList() {
                 seasonName={season(t.seasonId)?.name ?? "Sin temporada"}
                 played={s.played}
                 total={s.total}
-                onEdit={() => openEdit(t)}
-                onDelete={() => setDeleting(t)}
+                {...(manage && { onEdit: () => openEdit(t), onDelete: () => setDeleting(t) })}
               />
             );
           })}
@@ -236,17 +242,21 @@ export function TournamentsList() {
                           Ver
                         </Link>
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => openEdit(t)}>
-                        Editar
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => setDeleting(t)}
-                      >
-                        Eliminar
-                      </Button>
+                      {manage && (
+                        <>
+                          <Button size="sm" variant="ghost" onClick={() => openEdit(t)}>
+                            Editar
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => setDeleting(t)}
+                          >
+                            Eliminar
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>

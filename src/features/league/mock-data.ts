@@ -1,7 +1,17 @@
 // DATOS DE DEMOSTRACIÓN — única semilla de la app. Se reemplazará por la API REST.
 // No hay persistencia en servidor. Los id son GUID fijos para que el modelo sea idéntico al de SQL Server.
 import { withSyncedScore } from "./match-rules";
-import type { Match, MatchEvent, Player, Position, Season, TeamRecord, Tournament } from "./types";
+import type {
+  Match,
+  MatchEvent,
+  Player,
+  Position,
+  Season,
+  TeamRecord,
+  Tournament,
+  User,
+  UserRole,
+} from "./types";
 
 /** GUID fijo y legible: tipo de entidad + correlativo. */
 const seedId = (kind: number, n: number) =>
@@ -399,10 +409,95 @@ played.forEach((m, k) => {
 
 export const initialEvents: MatchEvent[] = events;
 
+// Usuarios de demostración (sin contraseñas; correos ficticios). Ver permissions.ts.
+const USER = 7;
+const U = {
+  admin: seedId(USER, 1),
+  organizadora: seedId(USER, 2),
+  delegado: seedId(USER, 3),
+  arbitro: seedId(USER, 4),
+  visitante: seedId(USER, 5),
+  multirol: seedId(USER, 6),
+  inactivo: seedId(USER, 7),
+};
+
+export const initialUsers: User[] = [
+  { id: U.admin, name: "Ignacio Torres", email: "admin@ejemplo.cl", active: true, preferences: {} },
+  {
+    id: U.organizadora,
+    name: "Paula Méndez",
+    email: "organizacion@ejemplo.cl",
+    active: true,
+    preferences: {},
+  },
+  {
+    id: U.delegado,
+    name: "Carlos Díaz",
+    email: "delegado.halcones@ejemplo.cl",
+    active: true,
+    teamId: T.halcones,
+    preferences: {},
+  },
+  {
+    id: U.arbitro,
+    name: "Rodrigo Silva",
+    email: "arbitro@ejemplo.cl",
+    active: true,
+    preferences: {},
+  },
+  {
+    id: U.visitante,
+    name: "Visitante",
+    email: "visitante@ejemplo.cl",
+    active: true,
+    preferences: {},
+  },
+  {
+    id: U.multirol,
+    name: "Andrea Vidal",
+    email: "andrea.vidal@ejemplo.cl",
+    active: true,
+    teamId: T.andes,
+    preferences: {},
+  },
+  {
+    id: U.inactivo,
+    name: "Usuario inactivo",
+    email: "inactivo@ejemplo.cl",
+    active: false,
+    preferences: {},
+  },
+];
+
+export const initialUserRoles: UserRole[] = [
+  { userId: U.admin, role: "admin" },
+  { userId: U.organizadora, role: "organizador" },
+  { userId: U.delegado, role: "delegado" },
+  { userId: U.arbitro, role: "arbitro" },
+  { userId: U.visitante, role: "publico" },
+  { userId: U.multirol, role: "delegado" },
+  { userId: U.multirol, role: "arbitro" },
+  { userId: U.inactivo, role: "organizador" },
+];
+
+/** Usuario con el que arranca la sesión de demostración. */
+export const DEMO_START_USER = U.admin;
+
+// Árbitros asignados a partidos pendientes: Rodrigo dirige la fecha 5 del Apertura y una semifinal;
+// Andrea (delegada de Andes y árbitra) dirige la otra semifinal.
+const refereeOf = (m: Match) =>
+  m.tournamentId === APERTURA && m.round === 5
+    ? U.arbitro
+    : m.id === seedId(MATCH, 16)
+      ? U.arbitro
+      : m.id === seedId(MATCH, 17)
+        ? U.multirol
+        : undefined;
+
 export const initialMatches: Match[] = baseMatches.map((m) => {
   const s = squads.get(m.id);
   return withSyncedScore(
-    { ...m, homeSquad: s?.home ?? [], awaySquad: s?.away ?? [] },
+    { ...m, homeSquad: s?.home ?? [], awaySquad: s?.away ?? [], refereeId: refereeOf(m) },
     initialEvents,
   );
 });

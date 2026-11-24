@@ -22,6 +22,7 @@ import { useLeague, type MatchInput } from "@/features/league/store";
 import { groupName } from "@/features/league/match-rules";
 import type { Errors, Match, MatchStage, Tournament } from "@/features/league/types";
 
+const NONE = "__none__";
 type Form = Omit<MatchInput, "round" | "group"> & { round: string; group: string };
 
 const stagesFor = (t: Tournament | undefined): MatchStage[] =>
@@ -50,7 +51,7 @@ export function MatchFormDialog({
   match?: Match | undefined;
   defaultTournamentId?: string | undefined;
 }) {
-  const { tournaments, teams, getTeam, saveMatch } = useLeague();
+  const { tournaments, getTeam, saveMatch, referees } = useLeague();
   const running = tournaments.filter(
     (t) => t.status === "en-curso" || t.id === match?.tournamentId,
   );
@@ -67,6 +68,7 @@ export function MatchFormDialog({
       date: "",
       time: "16:00",
       venue: "",
+      refereeId: undefined,
     };
   };
   const [form, setForm] = useState<Form>(blank);
@@ -85,6 +87,7 @@ export function MatchFormDialog({
         date: match.date,
         time: match.time,
         venue: match.venue,
+        refereeId: match.refereeId,
       });
     else setForm(blank());
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -260,6 +263,25 @@ export function MatchFormDialog({
               onChange={(e) => set("venue", e.target.value)}
               placeholder="Ej: Cancha Municipal 1"
             />
+          </FormField>
+
+          <FormField label="Árbitro / planillero" error={errors.refereeId} htmlFor="mref">
+            <Select
+              value={form.refereeId ?? NONE}
+              onValueChange={(v) => set("refereeId", v === NONE ? undefined : v)}
+            >
+              <SelectTrigger id="mref" aria-invalid={!!errors.refereeId}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>Sin asignar</SelectItem>
+                {referees.map((u) => (
+                  <SelectItem key={u.id} value={u.id}>
+                    {u.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </FormField>
 
           <DialogFooter className="gap-2">

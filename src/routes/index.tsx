@@ -9,6 +9,7 @@ import { MatchLink } from "@/features/matches/components/MatchLink";
 import { StandingsPreview } from "@/components/dashboard/StandingsPreview";
 import { TopScorers } from "@/components/dashboard/TopScorers";
 import { useLeague } from "@/features/league/store";
+import { useCan } from "@/features/auth/useCan";
 import {
   currentRound,
   dashboardSummary,
@@ -37,6 +38,7 @@ export const Route = createFileRoute("/")({
 
 function Dashboard() {
   const league = useLeague();
+  const canDo = useCan();
   const stats = dashboardSummary(league);
   const upcoming = upcomingMatches(league.matches, 4);
   const results = recentResults(league.matches, 3);
@@ -62,11 +64,13 @@ function Dashboard() {
                     <CalendarDays /> Calendario
                   </Link>
                 </Button>
-                <Button asChild className="rounded-xl font-bold shadow-glow">
-                  <Link to="/partidos">
-                    <Plus /> Nuevo partido
-                  </Link>
-                </Button>
+                {canDo("match.schedule") && (
+                  <Button asChild className="rounded-xl font-bold shadow-glow">
+                    <Link to="/partidos">
+                      <Plus /> Nuevo partido
+                    </Link>
+                  </Button>
+                )}
               </>
             }
           />

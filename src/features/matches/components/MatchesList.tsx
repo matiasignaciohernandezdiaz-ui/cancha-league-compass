@@ -18,6 +18,7 @@ import { useLeague, useLookups } from "@/features/league/store";
 import { filterMatches, type MatchFilter, type MatchView } from "@/features/league/selectors";
 import { roundLabel } from "@/features/league/match-rules";
 import type { Match } from "@/features/league/types";
+import { useCan, useVisibleTournaments } from "@/features/auth/useCan";
 import { MatchLink } from "./MatchLink";
 import { MatchFormDialog } from "./MatchFormDialog";
 import { DeleteMatchDialog } from "./DeleteMatchDialog";
@@ -38,7 +39,11 @@ const noFilter: MatchFilter = {
 };
 
 export function MatchesList() {
-  const { matches, tournaments, teams, seasons, getTeam } = useLeague();
+  const { matches: allMatches, teams, seasons, getTeam } = useLeague();
+  const tournaments = useVisibleTournaments();
+  const visibleIds = new Set(tournaments.map((t) => t.id));
+  const matches = allMatches.filter((m) => visibleIds.has(m.tournamentId));
+  const schedule = useCan()("match.schedule");
   const { tournament } = useLookups();
   const [filter, setFilter] = useState<MatchFilter>(noFilter);
   const [layout, setLayout] = useState<"grid" | "table">("grid");
@@ -64,9 +69,11 @@ export function MatchesList() {
         title="Partidos"
         description={`${matches.length} partidos · ${played} jugados · ${upcoming} por jugar.`}
         actions={
-          <Button onClick={() => setFormOpen(true)} className="rounded-xl font-bold shadow-glow">
-            <Plus /> Programar partido
-          </Button>
+          schedule && (
+            <Button onClick={() => setFormOpen(true)} className="rounded-xl font-bold shadow-glow">
+              <Plus /> Programar partido
+            </Button>
+          )
         }
       />
 
@@ -243,14 +250,16 @@ export function MatchesList() {
                             Ver
                           </Link>
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => setDeleting(m)}
-                        >
-                          Eliminar
-                        </Button>
+                        {schedule && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => setDeleting(m)}
+                          >
+                            Eliminar
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>

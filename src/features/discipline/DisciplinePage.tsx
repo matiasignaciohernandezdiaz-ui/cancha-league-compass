@@ -25,6 +25,7 @@ import { ScopeFilter } from "@/features/stats/ScopeFilter";
 import { SanctionList, FineList } from "./DisciplineLists";
 import { SanctionFormDialog } from "./SanctionFormDialog";
 import { FineFormDialog } from "./FineFormDialog";
+import { useCan, useVisibleTournaments } from "@/features/auth/useCan";
 
 const th = "p-3 text-center";
 
@@ -34,6 +35,15 @@ export function DisciplinePage() {
   const [scope, setScope] = useState<StatsScope>({ tournamentId: "todos", seasonId: "todas" });
   const [sanctionOpen, setSanctionOpen] = useState(false);
   const [fineOpen, setFineOpen] = useState(false);
+  const canDo = useCan();
+  const visibleIds = new Set(useVisibleTournaments().map((t) => t.id));
+  const manage = canDo("discipline.manage");
+  // Multas: información privada; cada usuario ve solo las que su rol permite (delegado: su equipo).
+  const fineTeam = (f: (typeof fines)[number]) =>
+    f.teamId ?? players.find((p) => p.id === f.playerId)?.teamId;
+  const visibleFines = fines.filter((f) => canDo("fines.view", { teamId: fineTeam(f) }));
+  const showFines =
+    manage || visibleFines.length > 0 || teams.some((t) => canDo("fines.view", { teamId: t.id }));
 
   const scoped = useMemo(
     () => scopeMatches(matches, tournaments, scope),
@@ -50,10 +60,10 @@ export function DisciplinePage() {
     (scope.seasonId === "todas" ||
       tournaments.find((t) => t.id === tournamentId)?.seasonId === scope.seasonId);
   const records = [...autoSanctions(scoped, events), ...manualRecords(sanctions)]
-    .filter((s) => inScope(s.tournamentId))
+    .filter((s) => inScope(s.tournamentId) && visibleIds.has(s.tournamentId))
     .sort((a, b) => b.date.localeCompare(a.date));
   const pendingSanctions = records.filter((s) => !sanctionProgress(s, matches, players).completed);
-  const pendingFines = fines.filter((f) => f.status === "pendiente");
+  const pendingFines = visibleFines.filter((f) => f.status === "pendiente");
   const yellow = carded.reduce((n, x) => n + x.s.yellow, 0);
   const red = carded.reduce((n, x) => n + x.s.red, 0);
 
@@ -64,18 +74,23 @@ export function DisciplinePage() {
         title="Disciplina"
         description={`Tarjetas de partidos finalizados. Roja = 1 partido; cada ${YELLOW_LIMIT} amarillas en un torneo = 1 partido.`}
         actions={
-          <>
-            <Button
-              variant="outline"
-              className="rounded-xl border-border bg-card/60"
-              onClick={() => setSanctionOpen(true)}
-            >
-              <Gavel /> Registrar sanción
-            </Button>
-            <Button onClick={() => setFineOpen(true)} className="rounded-xl font-bold shadow-glow">
-              <Plus /> Registrar multa
-            </Button>
-          </>
+          manage && (
+            <>
+              <Button
+                variant="outline"
+                className="rounded-xl border-border bg-card/60"
+                onClick={() => setSanctionOpen(true)}
+              >
+                <Gavel /> Registrar sanción
+              </Button>
+              <Button
+                onClick={() => setFineOpen(true)}
+                className="rounded-xl font-bold shadow-glow"
+              >
+                <Plus /> Registrar multa
+              </Button>
+            </>
+          )
         }
       />
       <ScopeFilter value={scope} onChange={setScope} />
@@ -89,13 +104,15 @@ export function DisciplinePage() {
           delta={`${records.length} en total`}
           icon={Ban}
         />
-        <StatCard
-          label="Multas pendientes"
-          value={pendingFines.length}
-          delta={formatCLP(pendingFines.reduce((n, f) => n + f.amount, 0))}
-          icon={Receipt}
-          tone="secondary"
-        />
+        {showFines && (
+          <StatCard
+            label="Multas pendientes"
+            value={pendingFines.length}
+            delta={formatCLP(pendingFines.reduce((n, f) => n + f.amount, 0))}
+            icon={Receipt}
+            tone="secondary"
+          />
+        )}
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -184,12 +201,14 @@ export function DisciplinePage() {
         <Panel title={`Sanciones (${records.length})`} className="min-w-0">
           <SanctionList records={records} empty="No hay sanciones en este alcance." />
         </Panel>
-        <Panel title={`Multas (${fines.length})`} className="min-w-0">
-          <FineList
-            fines={[...fines].sort((a, b) => b.date.localeCompare(a.date))}
-            empty="No hay multas registradas."
-          />
-        </Panel>
+        {showFines && (
+          <Panel title={`Multas (${visibleFines.length})`} className="min-w-0">
+            <FineList
+              fines={[...visibleFines].sort((a, b) => b.date.localeCompare(a.date))}
+              empty="No hay multas registradas."
+            />
+          </Panel>
+        )}
       </div>
 
       <SanctionFormDialog open={sanctionOpen} onOpenChange={setSanctionOpen} />

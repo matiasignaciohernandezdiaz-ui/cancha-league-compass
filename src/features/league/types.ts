@@ -96,6 +96,30 @@ export interface Match {
   /** Convocados de cada equipo (futura tabla MatchSquads). */
   homeSquad: string[];
   awaySquad: string[];
+  /** Árbitro/planillero asignado (User.id); solo él gestiona el partido además de admin/organizador. */
+  refereeId?: string | undefined;
+}
+
+/** Roles de la plataforma (futura tabla Roles). */
+export type Role = "admin" | "organizador" | "delegado" | "arbitro" | "publico";
+export interface UserPreferences {
+  /** Torneo que se muestra por defecto en Clasificación y Estadísticas. */
+  defaultTournamentId?: string | undefined;
+}
+/** Usuario (futura tabla Users). Sin contraseñas: la autenticación real será del backend. */
+export interface User {
+  id: string;
+  name: string; // nombre visible
+  email: string; // único; lo administra un administrador
+  photoUrl?: string | undefined;
+  active: boolean; // los usuarios se desactivan, no se eliminan
+  teamId?: string | undefined; // equipo del delegado (uno por delegado)
+  preferences: UserPreferences;
+}
+/** Relación usuario-rol (futura tabla UserRoles). Un usuario puede tener varios roles. */
+export interface UserRole {
+  userId: string;
+  role: Role;
 }
 
 export type MatchEventType = "gol" | "autogol" | "amarilla" | "roja" | "sustitucion";

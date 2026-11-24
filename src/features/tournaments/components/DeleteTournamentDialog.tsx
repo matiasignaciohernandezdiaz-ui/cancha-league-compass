@@ -39,7 +39,11 @@ export function DeleteTournamentDialog({
       }
       onConfirm={() => {
         if (!tournament) return;
-        deleteTournament(tournament.id);
+        const res = deleteTournament(tournament.id);
+        if (!res.ok) {
+          toast.error("No se pudo eliminar", { description: res.error });
+          return;
+        }
         toast.success("Torneo eliminado", { description: tournament.name });
         onDeleted?.();
       }}

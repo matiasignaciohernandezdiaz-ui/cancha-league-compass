@@ -67,7 +67,11 @@ export function DeleteTeamDialog({
             className={buttonVariants({ variant: "destructive" })}
             onClick={() => {
               if (!team) return;
-              league.deleteTeam(team.id);
+              const res = league.deleteTeam(team.id);
+              if (!res.ok) {
+                toast.error("No se pudo eliminar", { description: res.error });
+                return;
+              }
               toast.success("Equipo eliminado", { description: team.name });
               onDeleted?.();
             }}

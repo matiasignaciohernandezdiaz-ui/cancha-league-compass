@@ -18,8 +18,9 @@ export function TournamentCard({
   seasonName: string;
   played: number;
   total: number;
-  onEdit: () => void;
-  onDelete: () => void;
+  /** Si no se pasan, el botón no se muestra (permisos). */
+  onEdit?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
 }) {
   return (
     <article className="group relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-card transition-all hover:-translate-y-0.5 hover:border-primary/30">
@@ -67,24 +68,28 @@ export function TournamentCard({
             <Eye /> Ver torneo
           </Link>
         </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className="border-border"
-          onClick={onEdit}
-          aria-label={`Editar ${t.name}`}
-        >
-          <Pencil />
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className="border-border text-destructive hover:text-destructive"
-          onClick={onDelete}
-          aria-label={`Eliminar ${t.name}`}
-        >
-          <Trash2 />
-        </Button>
+        {onEdit && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-border"
+            onClick={onEdit}
+            aria-label={`Editar ${t.name}`}
+          >
+            <Pencil />
+          </Button>
+        )}
+        {onDelete && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-border text-destructive hover:text-destructive"
+            onClick={onDelete}
+            aria-label={`Eliminar ${t.name}`}
+          >
+            <Trash2 />
+          </Button>
+        )}
       </div>
     </article>
   );

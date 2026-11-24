@@ -1,7 +1,7 @@
 import { Bell, Search } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,9 +10,26 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { Pill } from "@/components/common/Pill";
+import { useLeague } from "@/features/league/store";
+import { roleLabel } from "@/features/league/permissions";
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((w) => w[0] ?? "")
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
 export function Topbar() {
+  const { currentUser, actor, logout } = useLeague();
+  const navigate = useNavigate();
+  const name = currentUser?.name ?? "Visitante";
+  const roles = currentUser ? actor.roles.map((r) => roleLabel[r]).join(" · ") : "Sin sesión";
+
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur-xl md:px-6">
       <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
@@ -24,6 +41,9 @@ export function Topbar() {
         />
       </div>
       <div className="ml-auto flex items-center gap-2">
+        <span title="Sesión simulada: sin contraseñas ni tokens. La seguridad real la aplicará el backend.">
+          <Pill tone="warning">Modo demostración</Pill>
+        </span>
         <button
           className="relative grid h-10 w-10 place-items-center rounded-xl bg-card text-muted-foreground hover:text-foreground"
           aria-label="Notificaciones"
@@ -34,24 +54,47 @@ export function Topbar() {
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-xl bg-card py-1.5 pl-1.5 pr-3">
             <Avatar className="h-7 w-7">
+              {currentUser?.photoUrl && <AvatarImage src={currentUser.photoUrl} alt={name} />}
               <AvatarFallback className="bg-secondary text-xs font-bold text-secondary-foreground">
-                IT
+                {initials(name)}
               </AvatarFallback>
             </Avatar>
             <div className="hidden text-left leading-tight md:block">
-              <p className="text-sm font-semibold">Ignacio T.</p>
-              <p className="text-[11px] text-muted-foreground">Administrador</p>
+              <p className="text-sm font-semibold">{name}</p>
+              <p className="text-[11px] text-muted-foreground">{roles}</p>
             </div>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
             <DropdownMenuLabel>Mi cuenta</DropdownMenuLabel>
             <DropdownMenuSeparator />
+            {currentUser && (
+              <>
+                <DropdownMenuItem asChild>
+                  <Link to="/perfil">Perfil de usuario</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/perfil">Preferencias</Link>
+                </DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuItem asChild>
-              <Link to="/usuarios">Perfil de usuario</Link>
+              <Link to="/ingresar">{currentUser ? "Cambiar de usuario" : "Ingresar"}</Link>
             </DropdownMenuItem>
-            <DropdownMenuItem>Preferencias</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive">Cerrar sesión</DropdownMenuItem>
+            {currentUser && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-destructive"
+                  onSelect={() => {
+                    logout();
+                    toast.success("Sesión cerrada", { description: "Navegas como visitante." });
+                    navigate({ to: "/" });
+                  }}
+                >
+                  Cerrar sesión
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

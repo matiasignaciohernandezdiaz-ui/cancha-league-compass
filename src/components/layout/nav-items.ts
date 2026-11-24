@@ -10,6 +10,7 @@ import {
   UserCog,
   type LucideIcon,
 } from "lucide-react";
+import type { Action } from "@/features/league/permissions";
 
 export interface NavItem {
   title: string;
@@ -24,6 +25,8 @@ export interface NavItem {
     | "/disciplina"
     | "/usuarios";
   icon: LucideIcon;
+  /** Permiso necesario para mostrar el ítem (solo experiencia de uso). */
+  permission?: Action;
 }
 
 export const navGroups: { label: string; items: NavItem[] }[] = [
@@ -45,5 +48,8 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
       { title: "Disciplina", to: "/disciplina", icon: ShieldAlert },
     ],
   },
-  { label: "Administración", items: [{ title: "Usuarios", to: "/usuarios", icon: UserCog }] },
+  {
+    label: "Administración",
+    items: [{ title: "Usuarios", to: "/usuarios", icon: UserCog, permission: "users.manage" }],
+  },
 ];

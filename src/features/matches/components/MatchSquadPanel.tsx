@@ -9,6 +9,7 @@ import { rosterOf } from "@/features/league/selectors";
 import { MIN_SQUAD } from "@/features/league/match-rules";
 import { PlayerStatusBadge } from "@/features/players/components/PlayerBits";
 import type { Match } from "@/features/league/types";
+import { useCan } from "@/features/auth/useCan";
 
 /** Convocatoria de un equipo: solo jugadores de su plantilla; los suspendidos no se pueden convocar. */
 function SquadColumn({ match, side }: { match: Match; side: "home" | "away" }) {
@@ -17,7 +18,11 @@ function SquadColumn({ match, side }: { match: Match; side: "home" | "away" }) {
   const saved = side === "home" ? match.homeSquad : match.awaySquad;
   const team = getTeam(teamId);
   const roster = rosterOf(players, teamId);
-  const editable = match.status !== "finalizado" && match.status !== "cancelado";
+  const canDo = useCan();
+  const editable =
+    match.status !== "finalizado" &&
+    match.status !== "cancelado" &&
+    canDo("match.squad", { teamId, match });
   const [selected, setSelected] = useState<string[]>(saved);
   useEffect(() => setSelected(saved), [saved]);
   const dirty = selected.length !== saved.length || selected.some((id) => !saved.includes(id));

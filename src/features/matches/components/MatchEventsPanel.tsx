@@ -15,6 +15,7 @@ import { FormField } from "@/components/common/FormField";
 import { useLeague } from "@/features/league/store";
 import { eventTypeLabel, eventsOpen, type EventInput } from "@/features/league/match-rules";
 import type { Match, MatchEvent, MatchEventType, Player } from "@/features/league/types";
+import { useCan } from "@/features/auth/useCan";
 
 const types = Object.keys(eventTypeLabel) as MatchEventType[];
 const NONE = "__none__";
@@ -33,7 +34,8 @@ function EventIcon({ type }: { type: MatchEventType }) {
 /** Línea de tiempo de eventos y formulario para registrarlos (solo con el partido en juego). */
 export function MatchEventsPanel({ match }: { match: Match }) {
   const { events, players, getTeam, addEvent, removeEvent } = useLeague();
-  const open = eventsOpen(match);
+  const canOperate = useCan()("match.operate", { match });
+  const open = eventsOpen(match) && canOperate;
   const own = events.filter((e) => e.matchId === match.id).sort((a, b) => a.minute - b.minute);
   const name = (id?: string) => {
     const p = players.find((x) => x.id === id);

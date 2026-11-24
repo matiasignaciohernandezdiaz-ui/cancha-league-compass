@@ -51,6 +51,8 @@ import type { TournamentStatus } from "@/features/league/types";
 import { TournamentBadge, TournamentStatusBadge } from "./TournamentBits";
 import { TournamentFormDialog } from "./TournamentFormDialog";
 import { DeleteTournamentDialog } from "./DeleteTournamentDialog";
+import { useCan } from "@/features/auth/useCan";
+import { AccessDenied } from "@/components/common/AccessDenied";
 
 // Misma composición que el perfil de equipo (TeamProfile).
 export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
@@ -73,7 +75,12 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [toEnroll, setToEnroll] = useState("");
   const t = tournaments.find((x) => x.id === tournamentId);
+  const canDo = useCan();
+  const manage = canDo("competition.manage");
+  const schedule = canDo("match.schedule");
 
+  if (t && !canDo("tournament.viewDraft") && t.status === "borrador")
+    return <AccessDenied message="Este torneo aún es un borrador y no es público." />;
   if (!t)
     return (
       <div className="mx-auto flex max-w-xl flex-col items-center py-20 text-center">
@@ -90,7 +97,7 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
 
   const s = tournamentStats(matches, t.id);
   const own = tournamentMatches(matches, t.id);
-  const open = inscriptionsOpen(t);
+  const open = inscriptionsOpen(t) && manage;
   const enrolled = t.teamIds.map((id) => getTeam(id)).filter((x) => x !== undefined);
   const available = teams.filter((x) => !t.teamIds.includes(x.id));
   const enrolledPlayers = t.teamIds.reduce((n, id) => n + rosterOf(players, id).length, 0);
@@ -164,32 +171,34 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
               </span>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {nextStatuses[t.status].map((to) => (
+          {manage && (
+            <div className="flex flex-wrap gap-2">
+              {nextStatuses[t.status].map((to) => (
+                <Button
+                  key={to}
+                  variant={to === "en-curso" ? "default" : "outline"}
+                  className={to === "en-curso" ? "font-bold" : "border-border bg-card/60"}
+                  onClick={() => changeStatus(to)}
+                >
+                  {transitionLabel(t.status, to)}
+                </Button>
+              ))}
               <Button
-                key={to}
-                variant={to === "en-curso" ? "default" : "outline"}
-                className={to === "en-curso" ? "font-bold" : "border-border bg-card/60"}
-                onClick={() => changeStatus(to)}
+                variant="outline"
+                className="border-border bg-card/60"
+                onClick={() => setEditOpen(true)}
               >
-                {transitionLabel(t.status, to)}
+                <Pencil /> Editar
               </Button>
-            ))}
-            <Button
-              variant="outline"
-              className="border-border bg-card/60"
-              onClick={() => setEditOpen(true)}
-            >
-              <Pencil /> Editar
-            </Button>
-            <Button
-              variant="outline"
-              className="border-border bg-card/60 text-destructive hover:text-destructive"
-              onClick={() => setConfirmDelete(true)}
-            >
-              <Trash2 /> Eliminar
-            </Button>
-          </div>
+              <Button
+                variant="outline"
+                className="border-border bg-card/60 text-destructive hover:text-destructive"
+                onClick={() => setConfirmDelete(true)}
+              >
+                <Trash2 /> Eliminar
+              </Button>
+            </div>
+          )}
         </div>
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -286,7 +295,7 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
                 </Button>
               </div>
             )}
-            {!open && (
+            {!inscriptionsOpen(t) && (
               <p className="mb-4 text-xs text-muted-foreground">
                 Inscripciones cerradas: el torneo está{" "}
                 {tournamentStatus[t.status].label.toLowerCase()}.
@@ -333,7 +342,7 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
             )}
           </Panel>
 
-          {showGroupsEditor && (
+          {showGroupsEditor && manage && (
             <Panel title="Grupos">
               <GroupsEditor tournament={t} />
             </Panel>
@@ -346,7 +355,7 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
           <Panel
             title={`Partidos (${own.length})`}
             action={
-              t.status === "en-curso" ? (
+              t.status === "en-curso" && schedule ? (
                 <div className="flex flex-wrap justify-end gap-2">
                   {!hasInitialSchedule && (
                     <Button size="sm" className="font-bold" onClick={generate}>

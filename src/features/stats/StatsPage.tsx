@@ -22,6 +22,7 @@ import {
   teamPerformance,
   type StatsScope,
 } from "@/features/league/selectors";
+import { useVisibleTournaments } from "@/features/auth/useCan";
 import { LeaderList } from "./LeaderList";
 import { ScopeFilter } from "./ScopeFilter";
 import { TeamGoalsChart } from "./TeamGoalsChart";
@@ -31,8 +32,15 @@ const hide = "hidden p-3 text-center sm:table-cell";
 
 /** Módulo Estadísticas: todo se calcula desde partidos finalizados, convocatorias y eventos. */
 export function StatsPage() {
-  const { tournaments, teams, players, matches, events, getTeam } = useLeague();
-  const [scope, setScope] = useState<StatsScope>({ tournamentId: "todos", seasonId: "todas" });
+  const { teams, players, matches: allMatches, events, getTeam, currentUser } = useLeague();
+  const tournaments = useVisibleTournaments();
+  const visibleIds = new Set(tournaments.map((t) => t.id));
+  const matches = allMatches.filter((m) => visibleIds.has(m.tournamentId));
+  const pref = currentUser?.preferences.defaultTournamentId;
+  const [scope, setScope] = useState<StatsScope>(() => ({
+    tournamentId: pref && visibleIds.has(pref) ? pref : "todos",
+    seasonId: "todas",
+  }));
   const [teamId, setTeamId] = useState("todos");
 
   const scoped = useMemo(

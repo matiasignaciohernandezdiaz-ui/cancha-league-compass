@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/select";
 import { useLeague } from "@/features/league/store";
 import type { StatsScope } from "@/features/league/selectors";
+import { useVisibleTournaments } from "@/features/auth/useCan";
 
 /** Filtro de alcance (torneo y temporada) con la barra de filtros estándar. */
 export function ScopeFilter({
@@ -16,7 +17,8 @@ export function ScopeFilter({
   value: StatsScope;
   onChange: (s: StatsScope) => void;
 }) {
-  const { tournaments, seasons } = useLeague();
+  const { seasons } = useLeague();
+  const tournaments = useVisibleTournaments();
   return (
     <div className="mb-5 grid grid-cols-1 gap-2 rounded-2xl border border-border bg-card p-3 sm:grid-cols-2 xl:flex">
       <Select

@@ -23,6 +23,7 @@ import { useLeague } from "@/features/league/store";
 import { options, playerStatus } from "@/features/league/labels";
 import { positionLabel, type Errors, type Player, type Position } from "@/features/league/types";
 import { PlayerAvatar } from "./PlayerBits";
+import { useCan } from "@/features/auth/useCan";
 
 type PlayerForm = Omit<Player, "id" | "number"> & { number: string };
 
@@ -49,7 +50,14 @@ export function PlayerFormDialog({
   player?: Player | undefined;
   defaultTeamId?: string | undefined;
 }) {
-  const { teams, savePlayer, getTeam } = useLeague();
+  const { teams: allTeams, savePlayer, getTeam } = useLeague();
+  const canDo = useCan();
+  // Solo los equipos a los que el usuario puede asignar jugadores (p. ej. el delegado, el suyo).
+  const teams = allTeams.filter((t) =>
+    player
+      ? canDo("player.edit", { teamId: player.teamId, targetTeamId: t.id })
+      : canDo("player.create", { teamId: t.id }),
+  );
   const [form, setForm] = useState<PlayerForm>(empty(""));
   const [errors, setErrors] = useState<Errors<Player>>({});
 

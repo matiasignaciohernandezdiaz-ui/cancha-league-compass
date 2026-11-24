@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useLeague } from "@/features/league/store";
 import { currentRound, mainTournament, totalRounds } from "@/features/league/selectors";
+import { useCan } from "@/features/auth/useCan";
 import { navGroups } from "./nav-items";
 import { Logo } from "./Logo";
 
@@ -22,6 +23,7 @@ export function AppSidebar() {
   const { tournaments, matches } = useLeague();
   const main = mainTournament(tournaments);
   const round = main ? currentRound(main, matches) : undefined;
+  const canDo = useCan();
   const collapsed = state === "collapsed";
   const path = useRouterState({ select: (r) => r.location.pathname });
 
@@ -31,35 +33,41 @@ export function AppSidebar() {
         <Logo compact={collapsed} />
       </SidebarHeader>
       <SidebarContent>
-        {navGroups.map((g) => (
-          <SidebarGroup key={g.label}>
-            <SidebarGroupLabel className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground/70">
-              {g.label}
-            </SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {g.items.map((item) => {
-                  const active = item.to === "/" ? path === "/" : path.startsWith(item.to);
-                  return (
-                    <SidebarMenuItem key={item.to}>
-                      <SidebarMenuButton
-                        asChild
-                        isActive={active}
-                        tooltip={item.title}
-                        className="h-10 data-[active=true]:bg-primary/12 data-[active=true]:text-primary data-[active=true]:font-semibold"
-                      >
-                        <Link to={item.to} onClick={() => setOpenMobile(false)}>
-                          <item.icon className="h-[18px] w-[18px]" />
-                          <span>{item.title}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+        {navGroups
+          .map((g) => ({
+            ...g,
+            items: g.items.filter((i) => !i.permission || canDo(i.permission)),
+          }))
+          .filter((g) => g.items.length > 0)
+          .map((g) => (
+            <SidebarGroup key={g.label}>
+              <SidebarGroupLabel className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground/70">
+                {g.label}
+              </SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {g.items.map((item) => {
+                    const active = item.to === "/" ? path === "/" : path.startsWith(item.to);
+                    return (
+                      <SidebarMenuItem key={item.to}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={active}
+                          tooltip={item.title}
+                          className="h-10 data-[active=true]:bg-primary/12 data-[active=true]:text-primary data-[active=true]:font-semibold"
+                        >
+                          <Link to={item.to} onClick={() => setOpenMobile(false)}>
+                            <item.icon className="h-[18px] w-[18px]" />
+                            <span>{item.title}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
       </SidebarContent>
       <SidebarFooter className="p-3">
         {!collapsed && main && (

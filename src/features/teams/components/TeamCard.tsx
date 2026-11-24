@@ -20,8 +20,9 @@ export function TeamCard({
   onDelete,
 }: {
   team: TeamRecord;
-  onEdit: () => void;
-  onDelete: () => void;
+  /** Si no se pasan, el botón no se muestra (permisos). */
+  onEdit?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
 }) {
   const { players } = useLeague();
   return (
@@ -62,24 +63,28 @@ export function TeamCard({
             <Eye /> Ver perfil
           </Link>
         </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className="border-border"
-          onClick={onEdit}
-          aria-label={`Editar ${team.name}`}
-        >
-          <Pencil />
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className="border-border text-destructive hover:text-destructive"
-          onClick={onDelete}
-          aria-label={`Eliminar ${team.name}`}
-        >
-          <Trash2 />
-        </Button>
+        {onEdit && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-border"
+            onClick={onEdit}
+            aria-label={`Editar ${team.name}`}
+          >
+            <Pencil />
+          </Button>
+        )}
+        {onDelete && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-border text-destructive hover:text-destructive"
+            onClick={onDelete}
+            aria-label={`Eliminar ${team.name}`}
+          >
+            <Trash2 />
+          </Button>
+        )}
       </div>
     </article>
   );
