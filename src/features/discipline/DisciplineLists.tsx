@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
+import { SanctionFormDialog } from "./SanctionFormDialog";
+import { FineFormDialog } from "./FineFormDialog";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/common/Pill";
@@ -12,16 +14,17 @@ import {
   sanctionProgress,
   type SanctionRecord,
 } from "@/features/league/discipline-rules";
-import type { Fine } from "@/features/league/types";
+import type { Fine, Sanction } from "@/features/league/types";
 import { useCan } from "@/features/auth/useCan";
 
 const row = "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-surface/50 p-3";
 
 /** Sanciones automáticas y manuales con su avance (informativo). */
 export function SanctionList({ records, empty }: { records: SanctionRecord[]; empty: string }) {
-  const { players, matches, tournaments, deleteSanction } = useLeague();
+  const { players, matches, tournaments, sanctions, deleteSanction } = useLeague();
   const manage = useCan()("discipline.manage");
   const [deleting, setDeleting] = useState<SanctionRecord | null>(null);
+  const [editing, setEditing] = useState<Sanction | undefined>();
   if (records.length === 0)
     return <p className="py-6 text-center text-sm text-muted-foreground">{empty}</p>;
   return (
@@ -55,15 +58,26 @@ export function SanctionList({ records, empty }: { records: SanctionRecord[]; em
               {pr.completed ? "Cumplida" : `Faltan ${pr.remaining}`}
             </Pill>
             {s.kind === "manual" && manage && (
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-8 w-8 text-destructive hover:text-destructive"
-                onClick={() => setDeleting(s)}
-                aria-label="Eliminar sanción"
-              >
-                <Trash2 />
-              </Button>
+              <>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-8 w-8"
+                  onClick={() => setEditing(sanctions.find((x) => x.id === s.id))}
+                  aria-label="Editar sanción"
+                >
+                  <Pencil />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-8 w-8 text-destructive hover:text-destructive"
+                  onClick={() => setDeleting(s)}
+                  aria-label="Eliminar sanción"
+                >
+                  <Trash2 />
+                </Button>
+              </>
             )}
           </div>
         );
@@ -80,6 +94,11 @@ export function SanctionList({ records, empty }: { records: SanctionRecord[]; em
           else toast.error("No se pudo eliminar", { description: res.error });
         }}
       />
+      <SanctionFormDialog
+        open={!!editing}
+        onOpenChange={(o) => !o && setEditing(undefined)}
+        sanction={editing}
+      />
     </div>
   );
 }
@@ -89,6 +108,7 @@ export function FineList({ fines, empty }: { fines: Fine[]; empty: string }) {
   const { players, getTeam, setFineStatus, deleteFine } = useLeague();
   const manage = useCan()("discipline.manage");
   const [deleting, setDeleting] = useState<Fine | null>(null);
+  const [editing, setEditing] = useState<Fine | undefined>();
   if (fines.length === 0)
     return <p className="py-6 text-center text-sm text-muted-foreground">{empty}</p>;
   return (
@@ -126,15 +146,26 @@ export function FineList({ fines, empty }: { fines: Fine[]; empty: string }) {
               </Button>
             )}
             {manage && (
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-8 w-8 text-destructive hover:text-destructive"
-                onClick={() => setDeleting(f)}
-                aria-label="Eliminar multa"
-              >
-                <Trash2 />
-              </Button>
+              <>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-8 w-8"
+                  onClick={() => setEditing(f)}
+                  aria-label="Editar multa"
+                >
+                  <Pencil />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-8 w-8 text-destructive hover:text-destructive"
+                  onClick={() => setDeleting(f)}
+                  aria-label="Eliminar multa"
+                >
+                  <Trash2 />
+                </Button>
+              </>
             )}
           </div>
         );
@@ -150,6 +181,11 @@ export function FineList({ fines, empty }: { fines: Fine[]; empty: string }) {
           if (res.ok) toast.success("Multa eliminada", { description: formatCLP(deleting.amount) });
           else toast.error("No se pudo eliminar", { description: res.error });
         }}
+      />
+      <FineFormDialog
+        open={!!editing}
+        onOpenChange={(o) => !o && setEditing(undefined)}
+        fine={editing}
       />
     </div>
   );

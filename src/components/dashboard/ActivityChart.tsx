@@ -9,9 +9,10 @@ import {
 } from "recharts";
 import { useLeague } from "@/features/league/store";
 import { weeklyActivity as computeWeeklyActivity } from "@/features/league/selectors";
+import { useVisibleMatches } from "@/features/auth/useCan";
 
 export function ActivityChart() {
-  const { matches } = useLeague();
+  const matches = useVisibleMatches();
   const weeklyActivity = computeWeeklyActivity(matches);
   return (
     <div className="h-64 w-full">

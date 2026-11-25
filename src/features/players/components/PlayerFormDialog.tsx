@@ -24,6 +24,7 @@ import { options, playerStatus } from "@/features/league/labels";
 import { positionLabel, type Errors, type Player, type Position } from "@/features/league/types";
 import { PlayerAvatar } from "./PlayerBits";
 import { useCan } from "@/features/auth/useCan";
+import { withoutError } from "@/features/league/validation";
 
 type PlayerForm = Omit<Player, "id" | "number"> & { number: string };
 
@@ -70,8 +71,10 @@ export function PlayerFormDialog({
     } else setForm(empty(defaultTeamId ?? ""));
   }, [open, player, defaultTeamId]);
 
-  const set = <K extends keyof PlayerForm>(k: K, v: PlayerForm[K]) =>
+  const set = <K extends keyof PlayerForm>(k: K, v: PlayerForm[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
+    setErrors((e) => withoutError(e, k));
+  };
 
   const onFile = (file?: File) => {
     if (!file) return;

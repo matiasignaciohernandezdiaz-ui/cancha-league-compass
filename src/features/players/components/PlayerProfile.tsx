@@ -39,11 +39,12 @@ import { PlayerAvatar, PlayerStatusBadge } from "./PlayerBits";
 import { ageLabel } from "../age";
 import { PlayerFormDialog } from "./PlayerFormDialog";
 import { DeletePlayerDialog } from "./DeletePlayerDialog";
-import { useCan } from "@/features/auth/useCan";
+import { useCan, useVisibleMatches } from "@/features/auth/useCan";
 
 // Misma composición que el perfil de equipo (TeamProfile).
 export function PlayerProfile({ playerId }: { playerId: string }) {
-  const { players, matches, events, sanctions, fines, getTeam } = useLeague();
+  const { players, events, sanctions, fines, getTeam } = useLeague();
+  const matches = useVisibleMatches();
   const navigate = useNavigate();
   const canDo = useCan();
   const player = players.find((p) => p.id === playerId);

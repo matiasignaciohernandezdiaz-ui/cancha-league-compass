@@ -18,6 +18,8 @@ export interface SanctionRecord {
   id: string;
   kind: "automatica" | "manual";
   playerId: string;
+  /** Equipo con el que el jugador recibió la sanción. */
+  teamId?: string | undefined;
   tournamentId: string;
   matchId?: string | undefined;
   matches: number;
@@ -42,6 +44,7 @@ export function autoSanctions(matches: Match[], events: MatchEvent[]): SanctionR
           id: `auto-roja-${e.id}`,
           kind: "automatica",
           playerId: e.playerId,
+          teamId: e.teamId,
           tournamentId: m.tournamentId,
           matchId: m.id,
           matches: 1,
@@ -57,6 +60,7 @@ export function autoSanctions(matches: Match[], events: MatchEvent[]): SanctionR
             id: `auto-amarillas-${e.id}`,
             kind: "automatica",
             playerId: e.playerId,
+            teamId: e.teamId,
             tournamentId: m.tournamentId,
             matchId: m.id,
             matches: 1,
@@ -73,11 +77,12 @@ export const manualRecords = (sanctions: Sanction[]): SanctionRecord[] =>
   sanctions.map((s) => ({ ...s, kind: "manual" as const }));
 
 /**
- * Partidos cumplidos (informativo): partidos finalizados del equipo actual del jugador en el torneo
- * de la sanción, posteriores a ella (o al partido que la originó).
+ * Partidos cumplidos (informativo): partidos finalizados, en el torneo de la sanción y posteriores
+ * a ella, del equipo con el que el jugador fue sancionado. Si después cambia de equipo, el historial
+ * no se altera. (Datos antiguos sin equipo: se usa el equipo actual.)
  */
 export function sanctionProgress(s: SanctionRecord, matches: Match[], players: Player[]) {
-  const teamId = players.find((p) => p.id === s.playerId)?.teamId;
+  const teamId = s.teamId ?? players.find((p) => p.id === s.playerId)?.teamId;
   const origin = matches.find((m) => m.id === s.matchId);
   const after = (m: Match) =>
     origin ? (m.date + m.time).localeCompare(origin.date + origin.time) > 0 : m.date > s.date;
@@ -103,7 +108,7 @@ export function validateSanction(
   const t = ctx.tournaments.find((x) => x.id === s.tournamentId);
   if (!p) e.playerId = "Selecciona un jugador.";
   if (!t) e.tournamentId = "Selecciona un torneo.";
-  else if (p && !t.teamIds.includes(p.teamId))
+  else if (p && !t.teamIds.includes(s.teamId ?? p.teamId))
     e.tournamentId = "El equipo del jugador no está inscrito en ese torneo.";
   if (!Number.isInteger(s.matches) || s.matches < 1 || s.matches > 20)
     e.matches = "Entre 1 y 20 partidos.";

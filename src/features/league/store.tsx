@@ -1,16 +1,6 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { shortCode, validateTeam } from "@/features/teams/validation";
-import {
-  DEMO_START_USER,
-  initialEvents,
-  initialMatches,
-  initialPlayers,
-  initialSeasons,
-  initialTeams,
-  initialTournaments,
-  initialUserRoles,
-  initialUsers,
-} from "./mock-data";
+import { localRepository, seedData, type LeagueData, type LeagueRepository } from "./persistence";
 import { playerHasHistory, removeTeam } from "./selectors";
 import {
   formatLocked,
@@ -79,19 +69,80 @@ const today = () => new Date().toISOString().slice(0, 10);
 const fail = (error: string): ActionResult => ({ ok: false, error });
 const openMatch = (m: Match) => m.status !== "finalizado" && m.status !== "cancelado";
 
-function useLeagueState() {
-  const [teams, setTeams] = useState<TeamRecord[]>(initialTeams);
-  const [players, setPlayers] = useState<Player[]>(initialPlayers);
-  const [seasons, setSeasons] = useState<Season[]>(initialSeasons);
-  const [tournaments, setTournaments] = useState<Tournament[]>(initialTournaments);
-  const [matches, setMatches] = useState<Match[]>(initialMatches);
-  const [events, setEvents] = useState<MatchEvent[]>(initialEvents);
-  const [sanctions, setSanctions] = useState<Sanction[]>([]);
-  const [fines, setFines] = useState<Fine[]>([]);
-  const [users, setUsers] = useState<User[]>(initialUsers);
-  const [userRoles, setUserRoles] = useState<UserRole[]>(initialUserRoles);
+function useLeagueState(repo: LeagueRepository) {
+  const seed = seedData();
+  const [teams, setTeams] = useState<TeamRecord[]>(seed.teams);
+  const [players, setPlayers] = useState<Player[]>(seed.players);
+  const [seasons, setSeasons] = useState<Season[]>(seed.seasons);
+  const [tournaments, setTournaments] = useState<Tournament[]>(seed.tournaments);
+  const [matches, setMatches] = useState<Match[]>(seed.matches);
+  const [events, setEvents] = useState<MatchEvent[]>(seed.events);
+  const [sanctions, setSanctions] = useState<Sanction[]>(seed.sanctions);
+  const [fines, setFines] = useState<Fine[]>(seed.fines);
+  const [users, setUsers] = useState<User[]>(seed.users);
+  const [userRoles, setUserRoles] = useState<UserRole[]>(seed.userRoles);
   // Sesión de demostración: solo el id del usuario elegido (sin contraseñas ni tokens).
-  const [currentUserId, setCurrentUserId] = useState<string | undefined>(DEMO_START_USER);
+  const [currentUserId, setCurrentUserId] = useState<string | undefined>(seed.currentUserId);
+  const [notificationsRead, setNotificationsRead] = useState<Record<string, string[]>>({});
+  // La carga ocurre tras montar (el render del servidor usa siempre la semilla).
+  const [hydrated, setHydrated] = useState(false);
+
+  const applyData = (d: LeagueData) => {
+    setTeams(d.teams);
+    setPlayers(d.players);
+    setSeasons(d.seasons);
+    setTournaments(d.tournaments);
+    setMatches(d.matches);
+    setEvents(d.events);
+    setSanctions(d.sanctions);
+    setFines(d.fines);
+    setUsers(d.users);
+    setUserRoles(d.userRoles);
+    setCurrentUserId(d.currentUserId);
+    setNotificationsRead(d.notificationsRead);
+  };
+  useEffect(() => {
+    const stored = repo.load();
+    if (stored) applyData(stored);
+    setHydrated(true);
+  }, [repo]);
+  useEffect(() => {
+    if (!hydrated) return;
+    repo.save({
+      teams,
+      players,
+      seasons,
+      tournaments,
+      matches,
+      events,
+      sanctions,
+      fines,
+      users,
+      userRoles,
+      currentUserId,
+      notificationsRead,
+    });
+  }, [
+    repo,
+    hydrated,
+    teams,
+    players,
+    seasons,
+    tournaments,
+    matches,
+    events,
+    sanctions,
+    fines,
+    users,
+    userRoles,
+    currentUserId,
+    notificationsRead,
+  ]);
+  /** Vuelve a los datos de demostración originales (borra lo guardado en este navegador). */
+  const resetDemo = () => {
+    repo.clear();
+    applyData(seedData());
+  };
 
   const currentUser = users.find((u) => u.id === currentUserId && u.active);
   const actor = actorOf(currentUser, userRoles);
@@ -110,6 +161,14 @@ function useLeagueState() {
     return { ok: true };
   };
   const logout = () => setCurrentUserId(undefined);
+  /** Marca notificaciones como leídas para el usuario actual (o el visitante). */
+  const markNotificationsRead = (ids: string[]) => {
+    const key = currentUser?.id ?? "publico";
+    setNotificationsRead((p) => {
+      const set = new Set([...(p[key] ?? []), ...ids]);
+      return set.size === (p[key]?.length ?? 0) ? p : { ...p, [key]: [...set] };
+    });
+  };
 
   // ---------- Equipos ----------
   const createTeam = (input: TeamInput): Result<TeamRecord> => {
@@ -268,9 +327,16 @@ function useLeagueState() {
   // ---------- Disciplina (sanciones manuales y multas) ----------
   const saveSanction = (input: Omit<Sanction, "id">, id?: string): Result<Sanction> => {
     if (!allowed("discipline.manage")) return { ok: false, errors: { reason: DENIED } };
-    const errors = validateSanction(input, { players, tournaments });
+    // El equipo se fija al registrar; al editar se conserva si el jugador es el mismo.
+    const prev = id ? sanctions.find((x) => x.id === id) : undefined;
+    const teamId =
+      prev && prev.playerId === input.playerId && prev.teamId
+        ? prev.teamId
+        : players.find((p) => p.id === input.playerId)?.teamId;
+    const data = { ...input, teamId };
+    const errors = validateSanction(data, { players, tournaments });
     if (hasErrors(errors)) return { ok: false, errors };
-    const item: Sanction = { ...input, reason: input.reason.trim(), id: id ?? uid() };
+    const item: Sanction = { ...data, reason: input.reason.trim(), id: id ?? uid() };
     setSanctions((p) => (id ? p.map((x) => (x.id === id ? item : x)) : [item, ...p]));
     return { ok: true, item };
   };
@@ -581,6 +647,10 @@ function useLeagueState() {
     referees,
     currentUser,
     actor,
+    hydrated,
+    resetDemo,
+    notificationsRead,
+    markNotificationsRead,
     login,
     logout,
     saveUser,
@@ -621,8 +691,15 @@ function useLeagueState() {
 type League = ReturnType<typeof useLeagueState>;
 const LeagueContext = createContext<League | null>(null);
 
-export function LeagueProvider({ children }: { children: ReactNode }) {
-  const state = useLeagueState();
+export function LeagueProvider({
+  children,
+  repository = localRepository,
+}: {
+  children: ReactNode;
+  /** Origen de los datos: localStorage en la demo; la API REST en el futuro. */
+  repository?: LeagueRepository;
+}) {
+  const state = useLeagueState(repository);
   return <LeagueContext.Provider value={state}>{children}</LeagueContext.Provider>;
 }
 

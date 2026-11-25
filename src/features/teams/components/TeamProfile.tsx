@@ -13,10 +13,11 @@ import { TeamStatusBadge } from "./TeamStatusBadge";
 import { formatLongDate } from "./TeamCard";
 import { TeamFormDialog } from "./TeamFormDialog";
 import { DeleteTeamDialog } from "./DeleteTeamDialog";
-import { useCan } from "@/features/auth/useCan";
+import { useCan, useVisibleMatches } from "@/features/auth/useCan";
 
 export function TeamProfile({ teamId }: { teamId: string }) {
-  const { getTeam, teams, players, matches, events } = useLeague();
+  const { getTeam, teams, players, events } = useLeague();
+  const matches = useVisibleMatches();
   const navigate = useNavigate();
   const canDo = useCan();
   const team = getTeam(teamId);

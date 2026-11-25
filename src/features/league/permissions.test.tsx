@@ -111,8 +111,10 @@ describe("reglas de usuarios", () => {
 });
 
 describe("el store rechaza operaciones no autorizadas", () => {
+  // Repositorio vacío: cada prueba parte de la semilla, sin depender de localStorage.
+  const memory = { load: () => undefined, save: () => {}, clear: () => {} };
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <LeagueProvider>{children}</LeagueProvider>
+    <LeagueProvider repository={memory}>{children}</LeagueProvider>
   );
   const setup = () => renderHook(() => useLeague(), { wrapper });
 

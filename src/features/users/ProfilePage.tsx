@@ -126,7 +126,10 @@ export function ProfilePage() {
               <Input
                 id="p-name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setError(undefined);
+                }}
                 aria-invalid={!!error}
               />
             </FormField>

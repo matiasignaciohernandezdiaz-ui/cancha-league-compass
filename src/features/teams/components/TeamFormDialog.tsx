@@ -26,6 +26,7 @@ import type { TeamInput, TeamRecord } from "../types";
 import type { TeamErrors } from "../validation";
 import { shortCode } from "../validation";
 import { teamStatusOptions } from "./TeamStatusBadge";
+import { withoutError } from "@/features/league/validation";
 
 const empty: TeamInput = {
   name: "",
@@ -60,8 +61,10 @@ export function TeamFormDialog({
     } else setForm(empty);
   }, [open, team]);
 
-  const set = <K extends keyof TeamInput>(k: K, v: TeamInput[K]) =>
+  const set = <K extends keyof TeamInput>(k: K, v: TeamInput[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
+    setErrors((e) => withoutError(e, k));
+  };
 
   const onFile = (file?: File) => {
     if (!file) return;

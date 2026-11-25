@@ -2,6 +2,8 @@
 // No hay persistencia en servidor. Los id son GUID fijos para que el modelo sea idéntico al de SQL Server.
 import { withSyncedScore } from "./match-rules";
 import type {
+  Fine,
+  Sanction,
   Match,
   MatchEvent,
   Player,
@@ -501,6 +503,48 @@ export const initialMatches: Match[] = baseMatches.map((m) => {
     initialEvents,
   );
 });
+
+// Disciplina de demostración (manual). Las sanciones automáticas se siguen calculando desde eventos.
+const SANCTION = 8,
+  FINE = 9;
+const playerOf = (team: string, i: number) => rosters.get(team)![i]!.id;
+export const initialSanctions: Sanction[] = [
+  {
+    id: seedId(SANCTION, 1),
+    playerId: playerOf(T.andes, 3),
+    teamId: T.andes,
+    tournamentId: APERTURA,
+    matches: 2,
+    reason: "Conducta antideportiva al término del partido",
+    date: "2026-11-14",
+  },
+];
+export const initialFines: Fine[] = [
+  {
+    id: seedId(FINE, 1),
+    playerId: playerOf(T.halcones, 5),
+    amount: 15000,
+    reason: "Agresión verbal al árbitro",
+    date: "2026-11-21",
+    status: "pendiente",
+  },
+  {
+    id: seedId(FINE, 2),
+    teamId: T.pacifico,
+    amount: 30000,
+    reason: "Retraso en el inicio del partido",
+    date: "2026-11-14",
+    status: "pendiente",
+  },
+  {
+    id: seedId(FINE, 3),
+    teamId: T.andes,
+    amount: 20000,
+    reason: "Inasistencia a reunión de delegados",
+    date: "2026-11-07",
+    status: "pagada",
+  },
+];
 
 /** Comprobación interna: los eventos reproducen los marcadores originales. */
 export const seedScores = scores;

@@ -23,6 +23,7 @@ import { useLeague } from "@/features/league/store";
 import { allRoles, roleLabel, rolesOf } from "@/features/league/permissions";
 import type { UserErrors, UserInput } from "@/features/league/user-rules";
 import type { User } from "@/features/league/types";
+import { withoutError } from "@/features/league/validation";
 
 const NONE = "__none__";
 const blank = (): UserInput => ({
@@ -64,8 +65,10 @@ export function UserFormDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, user]);
 
-  const toggleRole = (r: (typeof allRoles)[number], on: boolean) =>
+  const toggleRole = (r: (typeof allRoles)[number], on: boolean) => {
     setForm((f) => ({ ...f, roles: on ? [...f.roles, r] : f.roles.filter((x) => x !== r) }));
+    setErrors((e) => withoutError(withoutError(e, "roles"), "teamId"));
+  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,7 +98,10 @@ export function UserFormDialog({
             <Input
               id="u-name"
               value={form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, name: e.target.value }));
+                setErrors((er) => withoutError(er, "name"));
+              }}
               aria-invalid={!!errors.name}
             />
           </FormField>
@@ -104,7 +110,10 @@ export function UserFormDialog({
               id="u-email"
               type="email"
               value={form.email}
-              onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, email: e.target.value }));
+                setErrors((er) => withoutError(er, "email"));
+              }}
               placeholder="nombre@ejemplo.cl"
               aria-invalid={!!errors.email}
             />
@@ -134,9 +143,10 @@ export function UserFormDialog({
             <FormField label="Equipo del delegado *" error={errors.teamId} htmlFor="u-team">
               <Select
                 value={form.teamId ?? NONE}
-                onValueChange={(v) =>
-                  setForm((f) => ({ ...f, teamId: v === NONE ? undefined : v }))
-                }
+                onValueChange={(v) => {
+                  setForm((f) => ({ ...f, teamId: v === NONE ? undefined : v }));
+                  setErrors((er) => withoutError(er, "teamId"));
+                }}
               >
                 <SelectTrigger id="u-team" aria-invalid={!!errors.teamId}>
                   <SelectValue />

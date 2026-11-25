@@ -30,6 +30,7 @@ import {
   inscriptionsOpen,
 } from "@/features/league/tournament-rules";
 import type { Errors, Tournament, TournamentFormat } from "@/features/league/types";
+import { withoutError } from "@/features/league/validation";
 
 type TournamentForm = Omit<Tournament, "id" | "groupCount" | "qualifiersPerGroup"> & {
   groupCount: string;
@@ -79,8 +80,10 @@ export function TournamentFormDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, tournament]);
 
-  const set = <K extends keyof TournamentForm>(k: K, v: TournamentForm[K]) =>
+  const set = <K extends keyof TournamentForm>(k: K, v: TournamentForm[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
+    setErrors((e) => withoutError(e, k));
+  };
   const lockedFormat = formatLocked(tournament, matches);
   const canEnroll = !tournament || inscriptionsOpen(tournament);
 

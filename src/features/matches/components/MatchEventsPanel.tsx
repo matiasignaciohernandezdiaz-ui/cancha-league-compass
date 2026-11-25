@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { withoutError } from "@/features/league/validation";
 import { ArrowLeftRight, Goal, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,18 @@ export function MatchEventsPanel({ match }: { match: Match }) {
   });
   const [form, setForm] = useState(blank);
   const [errors, setErrors] = useState<Partial<Record<keyof EventInput, string>>>({});
+  // Al corregir un campo desaparece su error (el minuto se edita como texto).
+  const prevForm = useRef(form);
+  useEffect(() => {
+    const prev = prevForm.current;
+    prevForm.current = form;
+    setErrors((e) => {
+      let next = e;
+      for (const k of Object.keys(form) as (keyof typeof form)[])
+        if (form[k] !== prev[k]) next = withoutError(next, k === "minuteText" ? "minute" : k);
+      return next;
+    });
+  }, [form]);
   const squad = (form.teamId === match.homeId ? match.homeSquad : match.awaySquad)
     .map((id) => players.find((p) => p.id === id))
     .filter((p): p is Player => !!p)

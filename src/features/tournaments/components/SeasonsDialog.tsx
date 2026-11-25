@@ -23,6 +23,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useLeague } from "@/features/league/store";
 import { fmtDate, options, seasonStatus } from "@/features/league/labels";
 import type { Errors, Season, SeasonStatus } from "@/features/league/types";
+import { withoutError } from "@/features/league/validation";
 
 const empty: Omit<Season, "id"> = { name: "", startDate: "", endDate: "", status: "planificada" };
 
@@ -47,8 +48,10 @@ export function SeasonsDialog({
     }
   }, [open]);
 
-  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) =>
+  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
+    setErrors((e) => withoutError(e, k));
+  };
   const edit = (s: Season) => {
     const { id, ...rest } = s;
     setEditingId(id);

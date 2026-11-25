@@ -20,6 +20,7 @@ import {
 import { FormField } from "@/components/common/FormField";
 import { useLeague } from "@/features/league/store";
 import { formatCLP } from "@/features/league/discipline-rules";
+import { withoutError } from "@/features/league/validation";
 import type { Errors, Fine } from "@/features/league/types";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -29,9 +30,12 @@ type Target = "jugador" | "equipo";
 export function FineFormDialog({
   open,
   onOpenChange,
+  fine,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  /** Si se pasa, el diálogo edita esa multa (conserva su estado). */
+  fine?: Fine | undefined;
 }) {
   const { players, teams, getTeam, saveFine } = useLeague();
   const blank = () => ({
@@ -42,32 +46,58 @@ export function FineFormDialog({
     reason: "",
     date: today(),
   });
+  type Form = ReturnType<typeof blank>;
   const [form, setForm] = useState(blank);
   const [errors, setErrors] = useState<Errors<Fine>>({});
   useEffect(() => {
     if (open) {
-      setForm(blank());
+      setForm(
+        fine
+          ? {
+              target: fine.playerId ? "jugador" : "equipo",
+              playerId: fine.playerId ?? "",
+              teamId: fine.teamId ?? "",
+              amount: String(fine.amount),
+              reason: fine.reason,
+              date: fine.date,
+            }
+          : blank(),
+      );
       setErrors({});
     }
-  }, [open]);
+  }, [open, fine]);
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => {
+    setForm((f) => ({ ...f, [k]: v }));
+    // Destinatario: el error de jugador/equipo comparte campo.
+    setErrors((e) =>
+      k === "target" || k === "teamId" || k === "playerId"
+        ? withoutError(withoutError(e, "playerId"), "teamId")
+        : withoutError(e, k),
+    );
+  };
   const sorted = [...players].sort((a, b) => a.lastName.localeCompare(b.lastName, "es"));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const res = saveFine({
-      playerId: form.target === "jugador" ? form.playerId : undefined,
-      teamId: form.target === "equipo" ? form.teamId : undefined,
-      amount: form.amount.trim() === "" ? NaN : Number(form.amount),
-      reason: form.reason,
-      date: form.date,
-      status: "pendiente",
-    });
+    const res = saveFine(
+      {
+        playerId: form.target === "jugador" ? form.playerId : undefined,
+        teamId: form.target === "equipo" ? form.teamId : undefined,
+        amount: form.amount.trim() === "" ? NaN : Number(form.amount),
+        reason: form.reason,
+        date: form.date,
+        status: fine?.status ?? "pendiente",
+      },
+      fine?.id,
+    );
     if (!res.ok) {
       setErrors(res.errors);
       toast.error("Revisa los campos marcados.");
       return;
     }
-    toast.success("Multa registrada", { description: formatCLP(res.item.amount) });
+    toast.success(fine ? "Multa actualizada" : "Multa registrada", {
+      description: formatCLP(res.item.amount),
+    });
     onOpenChange(false);
   };
 
@@ -75,17 +105,18 @@ export function FineFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto border-border bg-card sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl uppercase">Registrar multa</DialogTitle>
+          <DialogTitle className="font-display text-2xl uppercase">
+            {fine ? "Editar multa" : "Registrar multa"}
+          </DialogTitle>
           <DialogDescription>
-            Monto en pesos chilenos. Se registra como pendiente.
+            {fine
+              ? "Monto en pesos chilenos. El estado (pendiente/pagada) se mantiene."
+              : "Monto en pesos chilenos. Se registra como pendiente."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4" noValidate>
           <FormField label="Destinatario *" htmlFor="fn-target">
-            <Select
-              value={form.target}
-              onValueChange={(v) => setForm((f) => ({ ...f, target: v as Target }))}
-            >
+            <Select value={form.target} onValueChange={(v) => set("target", v as Target)}>
               <SelectTrigger id="fn-target">
                 <SelectValue />
               </SelectTrigger>
@@ -97,10 +128,7 @@ export function FineFormDialog({
           </FormField>
           {form.target === "jugador" ? (
             <FormField label="Jugador *" error={errors.playerId} htmlFor="fn-player">
-              <Select
-                value={form.playerId}
-                onValueChange={(v) => setForm((f) => ({ ...f, playerId: v }))}
-              >
+              <Select value={form.playerId} onValueChange={(v) => set("playerId", v)}>
                 <SelectTrigger id="fn-player" aria-invalid={!!errors.playerId}>
                   <SelectValue placeholder="Selecciona un jugador" />
                 </SelectTrigger>
@@ -115,10 +143,7 @@ export function FineFormDialog({
             </FormField>
           ) : (
             <FormField label="Equipo *" error={errors.teamId ?? errors.playerId} htmlFor="fn-team">
-              <Select
-                value={form.teamId}
-                onValueChange={(v) => setForm((f) => ({ ...f, teamId: v }))}
-              >
+              <Select value={form.teamId} onValueChange={(v) => set("teamId", v)}>
                 <SelectTrigger id="fn-team" aria-invalid={!!errors.teamId}>
                   <SelectValue placeholder="Selecciona un equipo" />
                 </SelectTrigger>
@@ -140,7 +165,7 @@ export function FineFormDialog({
                 inputMode="numeric"
                 min={1}
                 value={form.amount}
-                onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
+                onChange={(e) => set("amount", e.target.value)}
                 placeholder="Ej: 15000"
                 aria-invalid={!!errors.amount}
               />
@@ -150,7 +175,7 @@ export function FineFormDialog({
                 id="fn-date"
                 type="date"
                 value={form.date}
-                onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
+                onChange={(e) => set("date", e.target.value)}
                 aria-invalid={!!errors.date}
               />
             </FormField>
@@ -159,7 +184,7 @@ export function FineFormDialog({
             <Input
               id="fn-reason"
               value={form.reason}
-              onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
+              onChange={(e) => set("reason", e.target.value)}
               placeholder="Ej: Inasistencia a la fecha"
               aria-invalid={!!errors.reason}
             />
@@ -169,7 +194,7 @@ export function FineFormDialog({
               Cancelar
             </Button>
             <Button type="submit" className="font-bold">
-              Registrar multa
+              {fine ? "Guardar cambios" : "Registrar multa"}
             </Button>
           </DialogFooter>
         </form>

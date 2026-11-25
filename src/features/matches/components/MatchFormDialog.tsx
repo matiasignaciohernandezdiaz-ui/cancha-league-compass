@@ -21,6 +21,7 @@ import { FormField } from "@/components/common/FormField";
 import { useLeague, type MatchInput } from "@/features/league/store";
 import { groupName } from "@/features/league/match-rules";
 import type { Errors, Match, MatchStage, Tournament } from "@/features/league/types";
+import { withoutError } from "@/features/league/validation";
 
 const NONE = "__none__";
 type Form = Omit<MatchInput, "round" | "group"> & { round: string; group: string };
@@ -94,7 +95,10 @@ export function MatchFormDialog({
   }, [open, match]);
 
   const t = tournaments.find((x) => x.id === form.tournamentId);
-  const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => {
+    setForm((f) => ({ ...f, [k]: v }));
+    setErrors((e) => withoutError(e, k));
+  };
   const eligible = useMemo(() => {
     if (!t) return [];
     const ids = form.stage === "grupo" ? (t.groups?.[Number(form.group)] ?? []) : t.teamIds;

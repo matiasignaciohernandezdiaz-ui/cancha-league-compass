@@ -9,6 +9,14 @@ export const norm = (s: string) =>
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "");
 
+/** Quita el error de un campo (se usa al corregirlo, sin esperar a reenviar el formulario). */
+export function withoutError<E extends object>(errors: E, key: PropertyKey): E {
+  if (!(key in errors)) return errors;
+  const next = { ...errors } as Record<PropertyKey, unknown>;
+  delete next[key];
+  return next as E;
+}
+
 /** Edad cumplida en una fecha (ambas ISO yyyy-mm-dd). NaN si la fecha no es válida. */
 export function ageOn(birthDate: string, today: string): number {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDate);

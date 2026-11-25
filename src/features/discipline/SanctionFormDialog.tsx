@@ -20,6 +20,7 @@ import {
 import { FormField } from "@/components/common/FormField";
 import { useLeague } from "@/features/league/store";
 import type { Errors, Sanction } from "@/features/league/types";
+import { withoutError } from "@/features/league/validation";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -27,9 +28,12 @@ const today = () => new Date().toISOString().slice(0, 10);
 export function SanctionFormDialog({
   open,
   onOpenChange,
+  sanction,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  /** Si se pasa, el diálogo edita esa sanción manual. */
+  sanction?: Sanction | undefined;
 }) {
   const { players, tournaments, getTeam, saveSanction } = useLeague();
   const blank = () => ({ playerId: "", tournamentId: "", matches: "1", reason: "", date: today() });
@@ -37,28 +41,45 @@ export function SanctionFormDialog({
   const [errors, setErrors] = useState<Errors<Sanction>>({});
   useEffect(() => {
     if (open) {
-      setForm(blank());
+      setForm(
+        sanction
+          ? {
+              playerId: sanction.playerId,
+              tournamentId: sanction.tournamentId,
+              matches: String(sanction.matches),
+              reason: sanction.reason,
+              date: sanction.date,
+            }
+          : blank(),
+      );
       setErrors({});
     }
-  }, [open]);
-  const set = <K extends keyof ReturnType<typeof blank>>(k: K, v: string) =>
+  }, [open, sanction]);
+  const set = <K extends keyof ReturnType<typeof blank>>(k: K, v: string) => {
     setForm((f) => ({ ...f, [k]: v }));
+    setErrors((e) => withoutError(e, k));
+  };
   const player = players.find((p) => p.id === form.playerId);
-  const options = tournaments.filter((t) => !player || t.teamIds.includes(player.teamId));
+  // Equipo de la sanción: el guardado al registrarla (si es el mismo jugador) o el actual.
+  const sanctionTeam =
+    sanction && sanction.playerId === form.playerId && sanction.teamId
+      ? sanction.teamId
+      : player?.teamId;
+  const options = tournaments.filter((t) => !player || t.teamIds.includes(sanctionTeam ?? ""));
   const sorted = [...players].sort((a, b) => a.lastName.localeCompare(b.lastName, "es"));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const res = saveSanction({
-      ...form,
-      matches: form.matches.trim() === "" ? NaN : Number(form.matches),
-    });
+    const res = saveSanction(
+      { ...form, matches: form.matches.trim() === "" ? NaN : Number(form.matches) },
+      sanction?.id,
+    );
     if (!res.ok) {
       setErrors(res.errors);
       toast.error("Revisa los campos marcados.");
       return;
     }
-    toast.success("Sanción registrada", {
+    toast.success(sanction ? "Sanción actualizada" : "Sanción registrada", {
       description: `${player?.firstName} ${player?.lastName} · ${res.item.matches} partido(s)`,
     });
     onOpenChange(false);
@@ -68,7 +89,9 @@ export function SanctionFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto border-border bg-card sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl uppercase">Registrar sanción</DialogTitle>
+          <DialogTitle className="font-display text-2xl uppercase">
+            {sanction ? "Editar sanción" : "Registrar sanción"}
+          </DialogTitle>
           <DialogDescription>
             Sanción manual del organizador. Es informativa: no bloquea convocatorias.
           </DialogDescription>
@@ -77,7 +100,10 @@ export function SanctionFormDialog({
           <FormField label="Jugador *" error={errors.playerId} htmlFor="sc-player">
             <Select
               value={form.playerId}
-              onValueChange={(v) => setForm((f) => ({ ...f, playerId: v, tournamentId: "" }))}
+              onValueChange={(v) => {
+                setForm((f) => ({ ...f, playerId: v, tournamentId: "" }));
+                setErrors((e) => withoutError(withoutError(e, "playerId"), "tournamentId"));
+              }}
             >
               <SelectTrigger id="sc-player" aria-invalid={!!errors.playerId}>
                 <SelectValue placeholder="Selecciona un jugador" />
@@ -142,7 +168,7 @@ export function SanctionFormDialog({
               Cancelar
             </Button>
             <Button type="submit" className="font-bold">
-              Registrar sanción
+              {sanction ? "Guardar cambios" : "Registrar sanción"}
             </Button>
           </DialogFooter>
         </form>

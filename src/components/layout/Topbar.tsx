@@ -1,6 +1,8 @@
-import { Bell, Search } from "lucide-react";
+import { useState } from "react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Input } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { GlobalSearch } from "./GlobalSearch";
+import { NotificationsMenu } from "./NotificationsMenu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -25,7 +27,8 @@ const initials = (name: string) =>
     .toUpperCase();
 
 export function Topbar() {
-  const { currentUser, actor, logout } = useLeague();
+  const { currentUser, actor, logout, resetDemo } = useLeague();
+  const [confirmReset, setConfirmReset] = useState(false);
   const navigate = useNavigate();
   const name = currentUser?.name ?? "Visitante";
   const roles = currentUser ? actor.roles.map((r) => roleLabel[r]).join(" · ") : "Sin sesión";
@@ -33,24 +36,12 @@ export function Topbar() {
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur-xl md:px-6">
       <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
-      <div className="relative hidden max-w-sm flex-1 sm:block">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Buscar equipos, jugadores, partidos…"
-          className="h-10 rounded-xl border-border bg-card pl-9"
-        />
-      </div>
+      <GlobalSearch />
       <div className="ml-auto flex items-center gap-2">
-        <span title="Sesión simulada: sin contraseñas ni tokens. La seguridad real la aplicará el backend.">
+        <span title="Sesión simulada: sin contraseñas ni tokens. Los datos se guardan solo en este navegador. La seguridad real la aplicará el backend.">
           <Pill tone="warning">Modo demostración</Pill>
         </span>
-        <button
-          className="relative grid h-10 w-10 place-items-center rounded-xl bg-card text-muted-foreground hover:text-foreground"
-          aria-label="Notificaciones"
-        >
-          <Bell className="h-[18px] w-[18px]" />
-          <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-primary" />
-        </button>
+        <NotificationsMenu />
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-xl bg-card py-1.5 pl-1.5 pr-3">
             <Avatar className="h-7 w-7">
@@ -80,6 +71,9 @@ export function Topbar() {
             <DropdownMenuItem asChild>
               <Link to="/ingresar">{currentUser ? "Cambiar de usuario" : "Ingresar"}</Link>
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setConfirmReset(true)}>
+              Restablecer datos de demostración
+            </DropdownMenuItem>
             {currentUser && (
               <>
                 <DropdownMenuSeparator />
@@ -98,6 +92,18 @@ export function Topbar() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <ConfirmDialog
+        open={confirmReset}
+        onOpenChange={setConfirmReset}
+        title="¿Restablecer los datos de demostración?"
+        description="Se borrarán todos los cambios guardados en este navegador (equipos, jugadores, torneos, partidos, disciplina, usuarios y notificaciones leídas) y se volverá a los datos iniciales."
+        confirmLabel="Restablecer"
+        onConfirm={() => {
+          resetDemo();
+          toast.success("Datos de demostración restablecidos");
+          navigate({ to: "/" });
+        }}
+      />
     </header>
   );
 }

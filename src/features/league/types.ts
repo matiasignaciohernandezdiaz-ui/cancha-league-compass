@@ -139,6 +139,8 @@ export interface MatchEvent {
 export interface Sanction {
   id: string;
   playerId: string;
+  /** Equipo del jugador al registrar la sanción (el historial no cambia si luego se transfiere). */
+  teamId?: string | undefined;
   tournamentId: string;
   matches: number; // partidos de suspensión
   reason: string;

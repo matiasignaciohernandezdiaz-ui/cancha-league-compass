@@ -1,9 +1,12 @@
 import { TeamCrest } from "@/components/common/TeamCrest";
 import { useLeague } from "@/features/league/store";
 import { mainTournament, standingsFor } from "@/features/league/selectors";
+import { useVisibleMatches, useVisibleTournaments } from "@/features/auth/useCan";
 
 export function StandingsPreview() {
-  const { tournaments, matches, getTeam } = useLeague();
+  const { getTeam } = useLeague();
+  const tournaments = useVisibleTournaments();
+  const matches = useVisibleMatches();
   const tournament = mainTournament(tournaments);
   const rows = tournament ? standingsFor(tournament, matches).slice(0, 5) : [];
   if (rows.length === 0)
