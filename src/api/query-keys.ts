@@ -1,0 +1,37 @@
+// Claves de TanStack Query para el modo API (ya instalado y con QueryClient por petición en router.tsx).
+// En modo demo los datos viven en el store y no se usan consultas: estas claves dejan definido
+// cómo se cachearán e invalidarán las lecturas cuando exista el backend.
+//   Regla: cada mutación invalida la clave de su módulo y las derivadas que afecta
+//   (p. ej. un evento invalida matches.detail, standings, stats y sanctions).
+import type { MatchQuery, PlayerQuery, StatsQuery, TournamentQuery } from "./contracts";
+
+export const queryKeys = {
+  me: ["me"] as const,
+  notifications: ["me", "notifications"] as const,
+  teams: { all: ["teams"] as const, detail: (id: string) => ["teams", id] as const },
+  players: {
+    all: ["players"] as const,
+    list: (q: PlayerQuery) => ["players", "list", q] as const,
+    detail: (id: string) => ["players", id] as const,
+  },
+  seasons: { all: ["seasons"] as const },
+  tournaments: {
+    all: ["tournaments"] as const,
+    list: (q: TournamentQuery) => ["tournaments", "list", q] as const,
+    detail: (id: string) => ["tournaments", id] as const,
+    standings: (id: string) => ["tournaments", id, "standings"] as const,
+  },
+  matches: {
+    all: ["matches"] as const,
+    list: (q: MatchQuery) => ["matches", "list", q] as const,
+    detail: (id: string) => ["matches", id] as const,
+    events: (id: string) => ["matches", id, "events"] as const,
+  },
+  stats: {
+    players: (q: StatsQuery) => ["stats", "players", q] as const,
+    teams: (q: StatsQuery) => ["stats", "teams", q] as const,
+  },
+  sanctions: { all: ["sanctions"] as const },
+  fines: { all: ["fines"] as const },
+  users: { all: ["users"] as const, referees: ["users", "referees"] as const },
+} as const;

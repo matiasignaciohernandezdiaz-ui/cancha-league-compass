@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { shortCode, validateTeam } from "@/features/teams/validation";
-import { localRepository, seedData, type LeagueData, type LeagueRepository } from "./persistence";
+import { seedData, type LeagueData, type LeagueRepository } from "./persistence";
+import { leagueRepository } from "@/api";
 import { playerHasHistory, removeTeam } from "./selectors";
 import {
   formatLocked,
@@ -59,7 +60,7 @@ export type MatchInput = Pick<
 export type UserResult = { ok: true; item: User } | { ok: false; errors: UserErrors };
 export type ProfileInput = Pick<User, "name" | "photoUrl" | "preferences">;
 
-// Estado compartido único de la liga, en memoria (se pierde al recargar).
+// Estado compartido único de la liga. Los datos llegan de un LeagueRepository (src/api): hoy la demo en localStorage.
 // Cada acción es el punto donde irá la llamada REST a la API ASP.NET Core.
 // Los permisos se comprueban aquí además de en la interfaz, pero NO son seguridad real:
 // el backend deberá validar la sesión (JWT) y aplicar la misma matriz (permissions.ts).
@@ -695,7 +696,7 @@ const LeagueContext = createContext<League | null>(null);
 
 export function LeagueProvider({
   children,
-  repository = localRepository,
+  repository = leagueRepository,
 }: {
   children: ReactNode;
   /** Origen de los datos: localStorage en la demo; la API REST en el futuro. */
