@@ -1,8 +1,15 @@
 import type { MatchStatus } from "@/features/league/types";
 import { cn } from "@/lib/utils";
 const map: Record<MatchStatus, { label: string; cls: string }> = {
-  programado: { label: "Programado", cls: "bg-secondary/20 text-secondary" },
-  "en-vivo": { label: "En juego", cls: "bg-destructive/20 text-destructive" },
+  // Mismo tono que el resto de píldoras, aclarado para contraste AA (ver Pill.tsx).
+  programado: {
+    label: "Programado",
+    cls: "bg-secondary/20 text-[color-mix(in_oklch,var(--secondary)_50%,white)]",
+  },
+  "en-vivo": {
+    label: "En juego",
+    cls: "bg-destructive/20 text-[color-mix(in_oklch,var(--destructive)_65%,white)]",
+  },
   descanso: { label: "Descanso", cls: "bg-warning/15 text-warning" },
   finalizado: { label: "Finalizado", cls: "bg-primary/15 text-primary" },
   suspendido: { label: "Suspendido", cls: "bg-warning/15 text-warning" },

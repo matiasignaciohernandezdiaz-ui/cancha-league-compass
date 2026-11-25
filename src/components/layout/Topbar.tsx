@@ -3,6 +3,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { GlobalSearch } from "./GlobalSearch";
 import { NotificationsMenu } from "./NotificationsMenu";
+import { useCan } from "@/features/auth/useCan";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -29,6 +30,7 @@ const initials = (name: string) =>
 export function Topbar() {
   const { currentUser, actor, logout, resetDemo } = useLeague();
   const [confirmReset, setConfirmReset] = useState(false);
+  const canDo = useCan();
   const navigate = useNavigate();
   const name = currentUser?.name ?? "Visitante";
   const roles = currentUser ? actor.roles.map((r) => roleLabel[r]).join(" · ") : "Sin sesión";
@@ -43,7 +45,7 @@ export function Topbar() {
         </span>
         <NotificationsMenu />
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-xl bg-card py-1.5 pl-1.5 pr-3">
+          <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-xl bg-card py-1.5 pl-1.5 pr-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Avatar className="h-7 w-7">
               {currentUser?.photoUrl && <AvatarImage src={currentUser.photoUrl} alt={name} />}
               <AvatarFallback className="bg-secondary text-xs font-bold text-secondary-foreground">
@@ -71,9 +73,11 @@ export function Topbar() {
             <DropdownMenuItem asChild>
               <Link to="/ingresar">{currentUser ? "Cambiar de usuario" : "Ingresar"}</Link>
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setConfirmReset(true)}>
-              Restablecer datos de demostración
-            </DropdownMenuItem>
+            {canDo("demo.reset") && (
+              <DropdownMenuItem onSelect={() => setConfirmReset(true)}>
+                Restablecer datos de demostración
+              </DropdownMenuItem>
+            )}
             {currentUser && (
               <>
                 <DropdownMenuSeparator />
@@ -99,8 +103,14 @@ export function Topbar() {
         description="Se borrarán todos los cambios guardados en este navegador (equipos, jugadores, torneos, partidos, disciplina, usuarios y notificaciones leídas) y se volverá a los datos iniciales."
         confirmLabel="Restablecer"
         onConfirm={() => {
-          resetDemo();
-          toast.success("Datos de demostración restablecidos");
+          const res = resetDemo();
+          if (!res.ok) {
+            toast.error("No se pudo restablecer", { description: res.error });
+            return;
+          }
+          toast.success("Datos de demostración restablecidos", {
+            description: "Se volvió a los datos iniciales.",
+          });
           navigate({ to: "/" });
         }}
       />

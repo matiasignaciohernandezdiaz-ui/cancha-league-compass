@@ -19,7 +19,8 @@ export type Action =
   | "personal.view" // ctx.teamId (equipo del jugador): fecha de nacimiento y edad
   | "notes.view" // observaciones de los partidos
   | "tournament.viewDraft" // torneos en borrador (no públicos)
-  | "users.manage";
+  | "users.manage"
+  | "demo.reset"; // restablecer los datos de demostración (solo administrador)
 
 /** Quién actúa: el usuario de la sesión (o nadie = visitante) y sus roles. */
 export interface Actor {

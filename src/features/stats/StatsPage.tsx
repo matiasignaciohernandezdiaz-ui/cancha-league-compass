@@ -25,7 +25,7 @@ import {
 import { useVisibleTournaments } from "@/features/auth/useCan";
 import { LeaderList } from "./LeaderList";
 import { ScopeFilter } from "./ScopeFilter";
-import { TeamGoalsChart } from "./TeamGoalsChart";
+import { TeamGoalsChart } from "@/components/common/LazyCharts";
 
 const th = "p-3 text-center";
 const hide = "hidden p-3 text-center sm:table-cell";

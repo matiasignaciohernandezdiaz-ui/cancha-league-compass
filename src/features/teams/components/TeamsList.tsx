@@ -74,6 +74,7 @@ export function TeamsList() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Buscar por equipo o entrenador…"
+            aria-label="Buscar equipo por nombre o entrenador"
             className="pl-9"
           />
         </div>

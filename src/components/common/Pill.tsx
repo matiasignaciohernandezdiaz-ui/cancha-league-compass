@@ -2,9 +2,10 @@ import { cn } from "@/lib/utils";
 export type PillTone = "primary" | "secondary" | "muted" | "danger" | "warning";
 const tones: Record<PillTone, string> = {
   primary: "bg-primary/15 text-primary",
-  secondary: "bg-secondary/20 text-secondary",
+  // Texto del mismo tono, aclarado para cumplir contraste AA (≥4.5:1) sobre su fondo.
+  secondary: "bg-secondary/20 text-[color-mix(in_oklch,var(--secondary)_50%,white)]",
   muted: "bg-muted text-muted-foreground",
-  danger: "bg-destructive/20 text-destructive",
+  danger: "bg-destructive/20 text-[color-mix(in_oklch,var(--destructive)_65%,white)]",
   warning: "bg-warning/15 text-warning",
 };
 export function Pill({

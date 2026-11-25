@@ -3,7 +3,10 @@ import type { TeamStatus } from "../types";
 const map: Record<TeamStatus, { label: string; cls: string }> = {
   activo: { label: "Activo", cls: "bg-primary/15 text-primary" },
   inactivo: { label: "Inactivo", cls: "bg-muted text-muted-foreground" },
-  suspendido: { label: "Suspendido", cls: "bg-destructive/20 text-destructive" },
+  suspendido: {
+    label: "Suspendido",
+    cls: "bg-destructive/20 text-[color-mix(in_oklch,var(--destructive)_65%,white)]",
+  },
 };
 export const teamStatusOptions = Object.entries(map).map(([value, m]) => ({
   value: value as TeamStatus,

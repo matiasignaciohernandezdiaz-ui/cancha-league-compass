@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import { StatCard } from "@/components/common/StatCard";
-import { ActivityChart } from "@/components/dashboard/ActivityChart";
+import { ActivityChart } from "@/components/common/LazyCharts";
 import { MatchLink } from "@/features/matches/components/MatchLink";
 import { StandingsPreview } from "@/components/dashboard/StandingsPreview";
 import { TopScorers } from "@/components/dashboard/TopScorers";

@@ -45,7 +45,7 @@ export function NotificationsMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="relative grid h-10 w-10 place-items-center rounded-xl bg-card text-muted-foreground hover:text-foreground"
+        className="relative grid h-10 w-10 place-items-center rounded-xl bg-card text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`Notificaciones${unread.length ? ` (${unread.length} sin leer)` : ""}`}
       >
         <Bell className="h-[18px] w-[18px]" />
@@ -61,7 +61,7 @@ export function NotificationsMenu() {
           {unread.length > 0 && (
             <button
               type="button"
-              className="text-xs font-semibold text-primary hover:underline"
+              className="text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => markNotificationsRead(unread.map((n) => n.id))}
             >
               Marcar todas como leídas

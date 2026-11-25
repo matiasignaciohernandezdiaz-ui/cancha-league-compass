@@ -68,6 +68,7 @@ function SquadColumn({ match, side }: { match: Match; side: "home" | "away" }) {
               >
                 <Checkbox
                   id={id}
+                  aria-label={`Convocar a ${p.firstName} ${p.lastName}, dorsal ${p.number}`}
                   disabled={!editable || blocked}
                   checked={selected.includes(p.id)}
                   onCheckedChange={(c) =>

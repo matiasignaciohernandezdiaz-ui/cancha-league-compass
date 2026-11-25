@@ -138,10 +138,12 @@ function useLeagueState(repo: LeagueRepository) {
     currentUserId,
     notificationsRead,
   ]);
-  /** Vuelve a los datos de demostración originales (borra lo guardado en este navegador). */
-  const resetDemo = () => {
+  /** Vuelve a los datos de demostración originales (borra lo guardado en este navegador). Solo admin. */
+  const resetDemo = (): ActionResult => {
+    if (!allowed("demo.reset")) return fail(DENIED);
     repo.clear();
     applyData(seedData());
+    return { ok: true };
   };
 
   const currentUser = users.find((u) => u.id === currentUserId && u.active);

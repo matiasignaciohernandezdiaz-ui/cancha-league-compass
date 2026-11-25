@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { DATA_VERSION, parseStored, seedData, type LeagueData } from "./persistence";
 import { LeagueProvider, useLeague } from "./store";
-import { actorOf } from "./permissions";
+import { actorOf, can } from "./permissions";
 import { notificationsFor } from "./notifications";
 import { globalSearch } from "./search";
 import { sanctionProgress, type SanctionRecord } from "./discipline-rules";
@@ -79,6 +79,20 @@ describe("persistencia de demostración", () => {
     expect(result.current.teams.some((t) => t.id === team)).toBe(true);
     expect(result.current.currentUser?.id).toBe(admin.id);
   });
+});
+
+it("solo el administrador puede restablecer la demostración", () => {
+  for (const name of ["Paula Méndez", "Carlos Díaz", "Rodrigo Silva", "Visitante"])
+    expect(can(actor(name), "demo.reset")).toBe(false);
+  expect(can(actor("Ignacio Torres"), "demo.reset")).toBe(true);
+  const { result } = render(memoryRepo());
+  act(() => void result.current.login(byName("Paula Méndez").id));
+  const team = result.current.teams[0]!.id;
+  act(() => void result.current.deleteTeam(team));
+  let res: ReturnType<typeof result.current.resetDemo> | undefined;
+  act(() => void (res = result.current.resetDemo()));
+  expect(res?.ok).toBe(false);
+  expect(result.current.teams.some((t) => t.id === team)).toBe(false); // nada se restableció
 });
 
 describe("sanciones: historial y edición", () => {

@@ -22,7 +22,14 @@ export function FormField({
         {label}
       </Label>
       {children}
-      {error && <p className="text-xs font-medium text-destructive">{error}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="text-xs font-medium text-[color-mix(in_oklch,var(--destructive)_65%,white)]"
+        >
+          {error}
+        </p>
+      )}
     </div>
   );
 }
