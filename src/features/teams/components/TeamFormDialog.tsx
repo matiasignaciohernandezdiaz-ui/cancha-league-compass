@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -21,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TeamCrest } from "@/components/common/TeamCrest";
+import { FormField } from "@/components/common/FormField";
 import { useTeams } from "../store";
 import type { TeamInput, TeamRecord } from "../types";
 import type { TeamErrors } from "../validation";
@@ -146,7 +146,7 @@ export function TeamFormDialog({
             </div>
           </div>
 
-          <Field label="Nombre del equipo *" error={errors.name} htmlFor="tname">
+          <FormField label="Nombre del equipo *" error={errors.name} htmlFor="tname">
             <Input
               id="tname"
               value={form.name}
@@ -154,16 +154,16 @@ export function TeamFormDialog({
               placeholder="Ej: Halcones FC"
               aria-invalid={!!errors.name}
             />
-          </Field>
-          <Field label="Entrenador" error={errors.coach} htmlFor="tcoach">
+          </FormField>
+          <FormField label="Entrenador" error={errors.coach} htmlFor="tcoach">
             <Input
               id="tcoach"
               value={form.coach}
               onChange={(e) => set("coach", e.target.value)}
               placeholder="Nombre del entrenador"
             />
-          </Field>
-          <Field label="Descripción" error={errors.description} htmlFor="tdesc">
+          </FormField>
+          <FormField label="Descripción" error={errors.description} htmlFor="tdesc">
             <Textarea
               id="tdesc"
               rows={3}
@@ -171,9 +171,9 @@ export function TeamFormDialog({
               onChange={(e) => set("description", e.target.value)}
               placeholder="Historia, estilo de juego…"
             />
-          </Field>
+          </FormField>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Color principal">
+            <FormField label="Color principal">
               <div className="flex flex-wrap items-center gap-2">
                 {presets.map((c) => (
                   <button
@@ -193,8 +193,8 @@ export function TeamFormDialog({
                   className="h-7 w-7 cursor-pointer rounded-full border-0 bg-transparent"
                 />
               </div>
-            </Field>
-            <Field label="Estado">
+            </FormField>
+            <FormField label="Estado">
               <Select
                 value={form.status}
                 onValueChange={(v) => set("status", v as TeamInput["status"])}
@@ -210,7 +210,7 @@ export function TeamFormDialog({
                   ))}
                 </SelectContent>
               </Select>
-            </Field>
+            </FormField>
           </div>
           <DialogFooter className="gap-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
@@ -223,30 +223,5 @@ export function TeamFormDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({
-  label,
-  error,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  error?: string | undefined;
-  htmlFor?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label
-        htmlFor={htmlFor}
-        className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-      >
-        {label}
-      </Label>
-      {children}
-      {error && <p className="text-xs font-medium text-destructive">{error}</p>}
-    </div>
   );
 }

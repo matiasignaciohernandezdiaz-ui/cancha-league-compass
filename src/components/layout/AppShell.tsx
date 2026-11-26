@@ -20,13 +20,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           <AppSidebar />
           <SidebarInset className="min-w-0 bg-background">
             <Topbar />
-            <main
+            {/* SidebarInset ya es el <main> de la página: aquí un div evita landmarks anidados. */}
+            <div
               id="contenido"
               tabIndex={-1}
               className="flex-1 px-4 py-6 outline-none md:px-8 md:py-8"
             >
               {children}
-            </main>
+            </div>
           </SidebarInset>
         </div>
       </SidebarProvider>
