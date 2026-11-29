@@ -8,6 +8,7 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { devProxy } from "./src/api/dev-proxy";
 
 export default defineConfig({
   tanstackStart: {
@@ -15,4 +16,6 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  // /api/v1 → backend local (mismo origen para las cookies de sesión). Solo afecta a `vite dev`.
+  vite: { server: { proxy: devProxy(process.env) } },
 });
