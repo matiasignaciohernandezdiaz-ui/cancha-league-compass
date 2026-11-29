@@ -1,17 +1,107 @@
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { LogIn } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/common/PageHeader";
+import { Panel } from "@/components/common/Panel";
+import { FormField } from "@/components/common/FormField";
 import { useLeague } from "@/features/league/store";
 import { rolesOf } from "@/features/league/permissions";
+import { useAuth } from "@/features/auth/auth-state";
 import { RolePills, UserAvatar } from "./UserBits";
+import { loginError } from "./login-error";
+
+export function LoginPage() {
+  return useAuth().mode === "api" ? <ApiLoginPage /> : <DemoLoginPage />;
+}
+
+/** Ingreso real: correo y contraseña contra el backend. La contraseña no se guarda en ningún lado. */
+export function ApiLoginPage() {
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  if (auth.mode !== "api") return null;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || !password) {
+      setError("Ingresa tu correo y tu contraseña.");
+      return;
+    }
+    setBusy(true);
+    setError(undefined);
+    try {
+      const user = await auth.login(email.trim(), password);
+      setPassword("");
+      toast.success(`Ingresaste como ${user.name}`);
+      void navigate({ to: "/" });
+    } catch (err) {
+      setPassword("");
+      setError(loginError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (auth.user)
+    return (
+      <div className="mx-auto max-w-7xl">
+        <PageHeader
+          eyebrow="Mi cuenta"
+          title="Ingresar"
+          description={`Ya ingresaste como ${auth.user.name}.`}
+        />
+      </div>
+    );
+
+  return (
+    <div className="mx-auto max-w-7xl">
+      <PageHeader
+        eyebrow="Mi cuenta"
+        title="Ingresar"
+        description="Usa el correo y la contraseña de tu cuenta."
+      />
+      <Panel title="Iniciar sesión" className="max-w-md">
+        <form onSubmit={submit} className="space-y-4" noValidate>
+          <FormField label="Correo" htmlFor="login-email">
+            <Input
+              id="login-email"
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={!!error}
+            />
+          </FormField>
+          <FormField label="Contraseña" error={error} htmlFor="login-password">
+            <Input
+              id="login-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={!!error}
+            />
+          </FormField>
+          <Button type="submit" className="w-full font-semibold" disabled={busy}>
+            <LogIn /> {busy ? "Ingresando…" : "Ingresar"}
+          </Button>
+        </form>
+      </Panel>
+    </div>
+  );
+}
 
 /**
  * Ingreso de DEMOSTRACIÓN: se elige un usuario activo, sin contraseña.
- * No es autenticación: la real (JWT + refresh en cookie HttpOnly) será del backend.
+ * No es autenticación: en modo api se usa ApiLoginPage contra el backend.
  */
-export function LoginPage() {
+function DemoLoginPage() {
   const { users, userRoles, currentUser, getTeam, login } = useLeague();
   const navigate = useNavigate();
   const active = users.filter((u) => u.active);

@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { Pill } from "@/components/common/Pill";
 import { useLeague } from "@/features/league/store";
 import { roleLabel } from "@/features/league/permissions";
+import { useAuth } from "@/features/auth/auth-state";
 
 const initials = (name: string) =>
   name
@@ -29,6 +30,7 @@ const initials = (name: string) =>
 
 export function Topbar() {
   const { currentUser, actor, logout, resetDemo } = useLeague();
+  const demo = useAuth().mode === "demo";
   const [confirmReset, setConfirmReset] = useState(false);
   const canDo = useCan();
   const navigate = useNavigate();
@@ -40,9 +42,11 @@ export function Topbar() {
       <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
       <GlobalSearch />
       <div className="ml-auto flex items-center gap-2">
-        <span title="Sesión simulada: sin contraseñas ni tokens. Los datos se guardan solo en este navegador. La seguridad real la aplicará el backend.">
-          <Pill tone="warning">Modo demostración</Pill>
-        </span>
+        {demo && (
+          <span title="Sesión simulada: sin contraseñas ni tokens. Los datos se guardan solo en este navegador. La seguridad real la aplicará el backend.">
+            <Pill tone="warning">Modo demostración</Pill>
+          </span>
+        )}
         <NotificationsMenu />
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-xl bg-card py-1.5 pl-1.5 pr-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -70,10 +74,12 @@ export function Topbar() {
                 </DropdownMenuItem>
               </>
             )}
-            <DropdownMenuItem asChild>
-              <Link to="/ingresar">{currentUser ? "Cambiar de usuario" : "Ingresar"}</Link>
-            </DropdownMenuItem>
-            {canDo("demo.reset") && (
+            {(demo || !currentUser) && (
+              <DropdownMenuItem asChild>
+                <Link to="/ingresar">{currentUser ? "Cambiar de usuario" : "Ingresar"}</Link>
+              </DropdownMenuItem>
+            )}
+            {demo && canDo("demo.reset") && (
               <DropdownMenuItem onSelect={() => setConfirmReset(true)}>
                 Restablecer datos de demostración
               </DropdownMenuItem>
@@ -84,9 +90,13 @@ export function Topbar() {
                 <DropdownMenuItem
                   className="text-destructive"
                   onSelect={() => {
-                    logout();
-                    toast.success("Sesión cerrada", { description: "Navegas como visitante." });
-                    navigate({ to: "/" });
+                    // En modo api se cierra en el servidor; el token local se olvida aunque falle la red.
+                    void Promise.resolve(logout())
+                      .catch(() => undefined)
+                      .finally(() => {
+                        toast.success("Sesión cerrada", { description: "Navegas como visitante." });
+                        void navigate({ to: "/" });
+                      });
                   }}
                 >
                   Cerrar sesión

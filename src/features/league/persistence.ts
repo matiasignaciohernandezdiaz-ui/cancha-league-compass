@@ -114,6 +114,27 @@ export function parseStored(raw: string | null): LeagueData | undefined {
   }
 }
 
+export const emptyData = (): LeagueData => ({
+  teams: [],
+  players: [],
+  seasons: [],
+  tournaments: [],
+  matches: [],
+  events: [],
+  sanctions: [],
+  fines: [],
+  users: [],
+  userRoles: [],
+  notificationsRead: {},
+});
+
+/** Liga vacía y sin persistencia (modo api mientras los módulos no lean del backend). */
+export const emptyRepository: LeagueRepository = {
+  load: emptyData,
+  save: () => {},
+  clear: () => {},
+};
+
 export const localRepository: LeagueRepository = {
   load() {
     try {

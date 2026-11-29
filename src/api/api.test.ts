@@ -12,7 +12,8 @@ import { ENDPOINTS } from "./endpoints";
 import { ApiError, toFieldErrors } from "./errors";
 import { buildPath, buildQuery, createHttpClient } from "./http";
 import { readApiConfig } from "./config";
-import { createLeagueRepository, DataSourceUnavailableError } from "./index";
+import { createLeagueRepository } from "./index";
+import { localRepository } from "@/features/league/persistence";
 import { BEGIN, END, renderContractTables } from "./contract-doc";
 
 const DOC = resolve(process.cwd(), "docs/api/CONTRATO-API.md");
@@ -121,15 +122,19 @@ describe("cliente HTTP y errores", () => {
 });
 
 describe("fuente de datos", () => {
-  it("demo por defecto; api falla de forma explícita hasta que exista el backend", () => {
+  it("demo por defecto; en api la liga parte vacía y no se guarda en el navegador", () => {
     expect(readApiConfig({}).dataSource).toBe("demo");
     expect(readApiConfig({ VITE_DATA_SOURCE: "api", VITE_API_URL: "https://h/" })).toEqual({
       dataSource: "api",
       baseUrl: "https://h",
     });
-    expect(createLeagueRepository({ dataSource: "demo", baseUrl: "" })).toBeTruthy();
-    expect(() => createLeagueRepository({ dataSource: "api", baseUrl: "" })).toThrow(
-      DataSourceUnavailableError,
-    );
+    expect(createLeagueRepository({ dataSource: "demo", baseUrl: "" })).toBe(localRepository);
+    const api = createLeagueRepository({ dataSource: "api", baseUrl: "" });
+    const data = api.load()!;
+    expect([data.teams, data.players, data.users, data.matches]).toEqual([[], [], [], []]);
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    api.save(data);
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
   });
 });

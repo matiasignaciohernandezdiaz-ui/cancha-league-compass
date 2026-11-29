@@ -5,9 +5,9 @@ export const Route = createFileRoute("/ingresar")({
   head: () => ({
     meta: [
       { title: "Ingresar · CANCHAPRO AI" },
-      { name: "description", content: "Ingreso de demostración." },
+      { name: "description", content: "Ingreso a CANCHAPRO AI." },
       { property: "og:title", content: "Ingresar · CANCHAPRO AI" },
-      { property: "og:description", content: "Ingreso de demostración." },
+      { property: "og:description", content: "Ingreso a CANCHAPRO AI." },
     ],
   }),
   component: LoginPage,

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { shortCode, validateTeam } from "@/features/teams/validation";
-import { seedData, type LeagueData, type LeagueRepository } from "./persistence";
+import { emptyData, seedData, type LeagueData, type LeagueRepository } from "./persistence";
 import { leagueRepository } from "@/api";
 import { playerHasHistory, removeTeam } from "./selectors";
 import {
@@ -19,7 +19,16 @@ import {
 } from "./match-rules";
 import { generateNextRound, generateSchedule, groupsError, type GenResult } from "./fixtures";
 import { validateFine, validateSanction } from "./discipline-rules";
-import { actorOf, can, DENIED, type Action, type PermissionContext } from "./permissions";
+import {
+  actorOf,
+  can,
+  DENIED,
+  type Action,
+  type Actor,
+  type PermissionContext,
+} from "./permissions";
+import { useAuth } from "@/features/auth/auth-state";
+import type { UserDto } from "@/api/contracts";
 import { activationError, validateUser, type UserErrors, type UserInput } from "./user-rules";
 import type {
   Fine,
@@ -70,8 +79,18 @@ const today = () => new Date().toISOString().slice(0, 10);
 const fail = (error: string): ActionResult => ({ ok: false, error });
 const openMatch = (m: Match) => m.status !== "finalizado" && m.status !== "cancelado";
 
+/** Usuario de la interfaz a partir del de la sesión real (sin roles ni versión). */
+const toUser = ({ roles: _roles, version: _version, ...user }: UserDto): User => user;
+/** Actor con los roles que informa el backend; sin sesión o inactivo actúa como Público. */
+function apiActor(user: UserDto | undefined): Actor {
+  if (!user?.active) return { roles: ["publico"] };
+  return { user: toUser(user), roles: user.roles.length ? user.roles : ["publico"] };
+}
+
 function useLeagueState(repo: LeagueRepository) {
-  const seed = seedData();
+  const auth = useAuth();
+  // En modo api nunca se muestran datos de demostración, ni siquiera antes de cargar.
+  const seed = auth.mode === "api" ? emptyData() : seedData();
   const [teams, setTeams] = useState<TeamRecord[]>(seed.teams);
   const [players, setPlayers] = useState<Player[]>(seed.players);
   const [seasons, setSeasons] = useState<Season[]>(seed.seasons);
@@ -141,29 +160,35 @@ function useLeagueState(repo: LeagueRepository) {
   ]);
   /** Vuelve a los datos de demostración originales (borra lo guardado en este navegador). Solo admin. */
   const resetDemo = (): ActionResult => {
-    if (!allowed("demo.reset")) return fail(DENIED);
+    if (auth.mode === "api" || !allowed("demo.reset")) return fail(DENIED);
     repo.clear();
     applyData(seedData());
     return { ok: true };
   };
 
-  const currentUser = users.find((u) => u.id === currentUserId && u.active);
-  const actor = actorOf(currentUser, userRoles);
+  // Modo api: el usuario y sus roles los da la sesión real del backend; modo demo: el elegido en el store.
+  const sessionUser = auth.mode === "api" ? auth.user : undefined;
+  const currentUser =
+    auth.mode === "api"
+      ? sessionUser && toUser(sessionUser)
+      : users.find((u) => u.id === currentUserId && u.active);
+  const actor = auth.mode === "api" ? apiActor(sessionUser) : actorOf(currentUser, userRoles);
   const allowed = (a: Action, ctx: PermissionContext = {}) => can(actor, a, ctx);
 
   const getTeam = (id: string) => teams.find((t) => t.id === id);
   const getMatch = (id: string) => matches.find((m) => m.id === id);
   const replaceMatch = (m: Match) => setMatches((p) => p.map((x) => (x.id === m.id ? m : x)));
 
-  // ---------- Sesión de demostración ----------
+  // ---------- Sesión de demostración (en modo api, la sesión está en useAuth) ----------
   const login = (userId: string): ActionResult => {
+    if (auth.mode === "api") return fail("Ingresa con tu correo y contraseña.");
     const u = users.find((x) => x.id === userId);
     if (!u) return fail("El usuario no existe.");
     if (!u.active) return fail("El usuario está desactivado.");
     setCurrentUserId(userId);
     return { ok: true };
   };
-  const logout = () => setCurrentUserId(undefined);
+  const logout = () => (auth.mode === "api" ? auth.logout() : setCurrentUserId(undefined));
   /** Marca notificaciones como leídas para el usuario actual (o el visitante). */
   const markNotificationsRead = (ids: string[]) => {
     const key = currentUser?.id ?? "publico";
