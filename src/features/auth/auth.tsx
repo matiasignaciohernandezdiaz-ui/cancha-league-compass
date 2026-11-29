@@ -53,6 +53,7 @@ function ApiAuthProvider({ children, session }: { children: ReactNode; session: 
       mode: "api",
       status,
       user,
+      http: session.http,
       login: (email, password) => session.login(email, password),
       logout: async () => {
         leaving.current = true;

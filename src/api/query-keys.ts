@@ -9,15 +9,17 @@ export const queryKeys = {
   me: ["me"] as const,
   notifications: ["me", "notifications"] as const,
   teams: { all: ["teams"] as const, detail: (id: string) => ["teams", id] as const },
+  // `viewer` (id del usuario o "publico") separa la caché de lo que depende de la sesión:
+  // birthDate de jugadores y torneos en borrador.
   players: {
     all: ["players"] as const,
-    list: (q: PlayerQuery) => ["players", "list", q] as const,
+    list: (q: PlayerQuery, viewer = "publico") => ["players", "list", q, viewer] as const,
     detail: (id: string) => ["players", id] as const,
   },
   seasons: { all: ["seasons"] as const },
   tournaments: {
     all: ["tournaments"] as const,
-    list: (q: TournamentQuery) => ["tournaments", "list", q] as const,
+    list: (q: TournamentQuery, viewer = "publico") => ["tournaments", "list", q, viewer] as const,
     detail: (id: string) => ["tournaments", id] as const,
     standings: (id: string) => ["tournaments", id, "standings"] as const,
   },

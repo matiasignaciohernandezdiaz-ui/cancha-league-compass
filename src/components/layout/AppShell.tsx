@@ -7,11 +7,30 @@ import { LeagueProvider } from "@/features/league/store";
 import { AuthProvider } from "@/features/auth/auth";
 import { useAuth } from "@/features/auth/auth-state";
 import { RoutePending } from "@/components/common/RoutePending";
+import { EmptyState } from "@/components/common/EmptyState";
+import { Button } from "@/components/ui/button";
+import { CloudOff } from "lucide-react";
+import { useRemoteStatus } from "@/features/league/remote-status";
 
-/** Mientras se recupera la sesión real no se muestra la página (evita "Acceso denegado" momentáneo). */
+/**
+ * Modo api: mientras se recupera la sesión o se leen los datos del backend no se muestra la página
+ * (evita "Acceso denegado" momentáneo o datos de otra sesión); si la lectura falla, se ofrece reintentar.
+ */
 function SessionGate({ children }: { children: ReactNode }) {
   const auth = useAuth();
-  return auth.mode === "api" && auth.status === "loading" ? <RoutePending /> : children;
+  const remote = useRemoteStatus();
+  if (auth.mode === "api" && (auth.status === "loading" || remote.status === "loading"))
+    return <RoutePending />;
+  if (remote.status === "error")
+    return (
+      <EmptyState
+        icon={CloudOff}
+        title="No se pudieron cargar los datos"
+        {...(remote.error ? { description: remote.error } : {})}
+        action={<Button onClick={remote.retry}>Reintentar</Button>}
+      />
+    );
+  return children;
 }
 
 export function AppShell({ children }: { children: ReactNode }) {

@@ -1,4 +1,5 @@
 import { StrictMode, createElement, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Role } from "@/features/league/types";
@@ -70,6 +71,10 @@ function backend(
       signedIn = false;
       return res(204);
     }
+    // Listas públicas (bloque 4): vacías en este backend simulado.
+    if (/^\/(teams|seasons|tournaments)(\?|$)/.test(url)) return res(200, []);
+    if (url.startsWith("/players"))
+      return res(200, { items: [], page: 1, pageSize: 100, total: 0 });
     return auth === `Bearer ${valid}` ? res(200, url === "/auth/me" ? user : {}) : res(401);
   });
   const session = createSession({ fetchImpl, cookies: () => `${CSRF_COOKIE}=c` });
@@ -144,10 +149,13 @@ describe("permisos con los roles reales del backend", () => {
     const api = backend(user, { signedIn: true });
     const { result } = renderHook(() => useLeague(), {
       wrapper: ({ children }: { children: ReactNode }) =>
-        createElement(AuthProvider, {
-          mode: "api",
-          session: api.session,
-          children: createElement(LeagueProvider, { repository: emptyRepository, children }),
+        createElement(QueryClientProvider, {
+          client: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+          children: createElement(AuthProvider, {
+            mode: "api",
+            session: api.session,
+            children: createElement(LeagueProvider, { repository: emptyRepository, children }),
+          }),
         }),
     });
     await waitFor(() => expect(result.current.currentUser).toBeTruthy());

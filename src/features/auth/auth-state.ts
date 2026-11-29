@@ -5,6 +5,7 @@
 import { createContext, useContext } from "react";
 import type { UserDto } from "@/api/contracts";
 import type { Session } from "@/api/session";
+import type { HttpClient } from "@/api/http";
 
 export type AuthState =
   | { mode: "demo" }
@@ -13,6 +14,8 @@ export type AuthState =
       /** "loading" mientras se intenta recuperar la sesión al iniciar. */
       status: "loading" | "ready";
       user: UserDto | undefined;
+      /** Cliente HTTP de la sesión (Bearer en memoria y renovación ante 401). */
+      http: HttpClient;
       login(email: string, password: string): Promise<UserDto>;
       logout(): Promise<void>;
     };

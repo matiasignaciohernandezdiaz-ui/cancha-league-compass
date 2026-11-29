@@ -1,4 +1,13 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { ApiLeagueSync, type RemoteReads } from "./ApiLeagueSync";
 import { shortCode, validateTeam } from "@/features/teams/validation";
 import { emptyData, seedData, type LeagueData, type LeagueRepository } from "./persistence";
 import { leagueRepository } from "@/api";
@@ -121,6 +130,13 @@ function useLeagueState(repo: LeagueRepository) {
     setCurrentUserId(d.currentUserId);
     setNotificationsRead(d.notificationsRead);
   };
+  /** Modo api: listas leídas del backend (reemplazan por completo las de esos módulos). */
+  const applyRemote = useCallback((d: RemoteReads) => {
+    setTeams(d.teams);
+    setPlayers(d.players);
+    setSeasons(d.seasons);
+    setTournaments(d.tournaments);
+  }, []);
   useEffect(() => {
     const stored = repo.load();
     if (stored) applyData(stored);
@@ -662,6 +678,7 @@ function useLeagueState(repo: LeagueRepository) {
   };
 
   return {
+    applyRemote,
     teams,
     players,
     seasons,
@@ -728,7 +745,22 @@ export function LeagueProvider({
   repository?: LeagueRepository;
 }) {
   const state = useLeagueState(repository);
-  return <LeagueContext.Provider value={state}>{children}</LeagueContext.Provider>;
+  const auth = useAuth();
+  return (
+    <LeagueContext.Provider value={state}>
+      {auth.mode === "api" && auth.status === "ready" ? (
+        <ApiLeagueSync
+          http={auth.http}
+          viewer={auth.user?.id ?? "publico"}
+          apply={state.applyRemote}
+        >
+          {children}
+        </ApiLeagueSync>
+      ) : (
+        children
+      )}
+    </LeagueContext.Provider>
+  );
 }
 
 export function useLeague() {
