@@ -1,14 +1,16 @@
 import { TeamCrest } from "@/components/common/TeamCrest";
+import { ServerNotice } from "@/components/common/ServerNotice";
 import { useLeague } from "@/features/league/store";
-import { mainTournament, standingsFor } from "@/features/league/selectors";
-import { useVisibleMatches, useVisibleTournaments } from "@/features/auth/useCan";
+import { mainTournament } from "@/features/league/selectors";
+import { useStandings } from "@/features/league/server-data";
+import { useVisibleTournaments } from "@/features/auth/useCan";
 
 export function StandingsPreview() {
   const { getTeam } = useLeague();
-  const tournaments = useVisibleTournaments();
-  const matches = useVisibleMatches();
-  const tournament = mainTournament(tournaments);
-  const rows = tournament ? standingsFor(tournament, matches).slice(0, 5) : [];
+  const tournament = mainTournament(useVisibleTournaments());
+  const standings = useStandings(tournament);
+  if (standings.error || standings.loading) return <ServerNotice state={standings} />;
+  const rows = (standings.rows.length ? standings.rows : (standings.groups[0] ?? [])).slice(0, 5);
   if (rows.length === 0)
     return (
       <p className="py-10 text-center text-sm text-muted-foreground">No hay un torneo en curso.</p>

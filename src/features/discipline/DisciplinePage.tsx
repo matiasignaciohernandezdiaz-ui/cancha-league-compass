@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Ban, Gavel, Plus, Receipt, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,62 +7,49 @@ import { Panel } from "@/components/common/Panel";
 import { StatCard } from "@/components/common/StatCard";
 import { TeamCrest } from "@/components/common/TeamCrest";
 import { useLeague } from "@/features/league/store";
-import {
-  scopeMatches,
-  statsByPlayer,
-  statsOf,
-  teamPerformance,
-  type StatsScope,
-} from "@/features/league/selectors";
-import {
-  autoSanctions,
-  formatCLP,
-  manualRecords,
-  sanctionProgress,
-  YELLOW_LIMIT,
-} from "@/features/league/discipline-rules";
+import { statsOf, type StatsScope } from "@/features/league/selectors";
+import { formatCLP, sanctionProgress, YELLOW_LIMIT } from "@/features/league/discipline-rules";
+import { useSanctionRecords, useStatsData, useVisibleFines } from "@/features/league/server-data";
+import { useAuth } from "@/features/auth/auth-state";
+import { ServerNotice } from "@/components/common/ServerNotice";
 import { ScopeFilter } from "@/features/stats/ScopeFilter";
 import { SanctionList, FineList } from "./DisciplineLists";
 import { SanctionFormDialog } from "./SanctionFormDialog";
 import { FineFormDialog } from "./FineFormDialog";
-import { useCan, useVisibleTournaments } from "@/features/auth/useCan";
+import { useCan } from "@/features/auth/useCan";
 
 const th = "p-3 text-center";
 
 /** Módulo Disciplina: tarjetas (desde eventos), sanciones automáticas/manuales y multas. */
 export function DisciplinePage() {
-  const { tournaments, teams, players, matches, events, sanctions, fines, getTeam } = useLeague();
+  const { teams, players, matches, getTeam } = useLeague();
   const [scope, setScope] = useState<StatsScope>({ tournamentId: "todos", seasonId: "todas" });
   const [sanctionOpen, setSanctionOpen] = useState(false);
   const [fineOpen, setFineOpen] = useState(false);
   const canDo = useCan();
-  const visibleIds = new Set(useVisibleTournaments().map((t) => t.id));
-  const manage = canDo("discipline.manage");
+  // Registrar sanciones y multas contra el backend llega en un bloque posterior.
+  const demo = useAuth().mode === "demo";
+  const manage = canDo("discipline.manage") && demo;
   // Multas: información privada; cada usuario ve solo las que su rol permite (delegado: su equipo).
-  const fineTeam = (f: (typeof fines)[number]) =>
-    f.teamId ?? players.find((p) => p.id === f.playerId)?.teamId;
-  const visibleFines = fines.filter((f) => canDo("fines.view", { teamId: fineTeam(f) }));
+  const fineData = useVisibleFines();
+  const visibleFines = fineData.fines;
   const showFines =
-    manage || visibleFines.length > 0 || teams.some((t) => canDo("fines.view", { teamId: t.id }));
+    canDo("discipline.manage") ||
+    visibleFines.length > 0 ||
+    teams.some((t) => canDo("fines.view", { teamId: t.id }));
 
-  const scoped = useMemo(
-    () => scopeMatches(matches, tournaments, scope),
-    [matches, tournaments, scope],
-  );
-  const stats = useMemo(() => statsByPlayer(scoped, events), [scoped, events]);
-  const perf = teamPerformance(teams, scoped, events).filter((r) => r.yellow + r.red > 0);
+  const statsData = useStatsData(scope);
+  const sanctionData = useSanctionRecords(scope);
+  const stats = statsData.players;
+  const perf = statsData.teams.filter((r) => r.yellow + r.red > 0);
   const carded = players
     .map((p) => ({ p, s: statsOf(stats, p.id) }))
     .filter(({ s }) => s.yellow + s.red > 0)
     .sort((a, b) => b.s.red - a.s.red || b.s.yellow - a.s.yellow);
-  const inScope = (tournamentId: string) =>
-    (scope.tournamentId === "todos" || scope.tournamentId === tournamentId) &&
-    (scope.seasonId === "todas" ||
-      tournaments.find((t) => t.id === tournamentId)?.seasonId === scope.seasonId);
-  const records = [...autoSanctions(scoped, events), ...manualRecords(sanctions)]
-    .filter((s) => inScope(s.tournamentId) && visibleIds.has(s.tournamentId))
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const pendingSanctions = records.filter((s) => !sanctionProgress(s, matches, players).completed);
+  const records = sanctionData.records;
+  const pendingSanctions = records.filter(
+    (s) => !(s.progress ?? sanctionProgress(s, matches, players)).completed,
+  );
   const pendingFines = visibleFines.filter((f) => f.status === "pendiente");
   const yellow = carded.reduce((n, x) => n + x.s.yellow, 0);
   const red = carded.reduce((n, x) => n + x.s.red, 0);
@@ -94,6 +81,7 @@ export function DisciplinePage() {
         }
       />
       <ScopeFilter value={scope} onChange={setScope} />
+      <ServerNotice state={statsData} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Amarillas" value={yellow} icon={Square} />
@@ -199,14 +187,22 @@ export function DisciplinePage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Panel title={`Sanciones (${records.length})`} className="min-w-0">
-          <SanctionList records={records} empty="No hay sanciones en este alcance." />
+          {sanctionData.error || sanctionData.loading ? (
+            <ServerNotice state={sanctionData} />
+          ) : (
+            <SanctionList records={records} empty="No hay sanciones en este alcance." />
+          )}
         </Panel>
         {showFines && (
           <Panel title={`Multas (${visibleFines.length})`} className="min-w-0">
-            <FineList
-              fines={[...visibleFines].sort((a, b) => b.date.localeCompare(a.date))}
-              empty="No hay multas registradas."
-            />
+            {fineData.error || fineData.loading ? (
+              <ServerNotice state={fineData} />
+            ) : (
+              <FineList
+                fines={[...visibleFines].sort((a, b) => b.date.localeCompare(a.date))}
+                empty="No hay multas registradas."
+              />
+            )}
           </Panel>
         )}
       </div>

@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQueries } from "@tanstack/react-query";
 import type { HttpClient } from "@/api/http";
-import { ApiError, statusMessage } from "@/api/errors";
 import { queryKeys } from "@/api/query-keys";
 import {
   fetchAllPlayers,
@@ -14,14 +13,9 @@ import {
   toTournament,
 } from "@/api/league-reads";
 import type { LeagueData } from "./persistence";
-import { RemoteStatusContext, type RemoteStatus } from "./remote-status";
+import { errorText, RemoteStatusContext, type RemoteStatus } from "./remote-status";
 
 export type RemoteReads = Pick<LeagueData, "teams" | "players" | "seasons" | "tournaments">;
-
-const errorText = (e: unknown) =>
-  e instanceof ApiError
-    ? (statusMessage[e.status] ?? statusMessage[500]!)
-    : "No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.";
 
 /**
  * Modo api: lee del backend equipos, jugadores, temporadas y torneos y los entrega al store, para que

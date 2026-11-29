@@ -16,13 +16,16 @@ import {
 } from "@/features/league/discipline-rules";
 import type { Fine, Sanction } from "@/features/league/types";
 import { useCan } from "@/features/auth/useCan";
+import { useAuth } from "@/features/auth/auth-state";
+import type { ServerSanction } from "@/api/derived-reads";
 
 const row = "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-surface/50 p-3";
 
 /** Sanciones automáticas y manuales con su avance (informativo). */
-export function SanctionList({ records, empty }: { records: SanctionRecord[]; empty: string }) {
+export function SanctionList({ records, empty }: { records: ServerSanction[]; empty: string }) {
   const { players, matches, tournaments, sanctions, deleteSanction } = useLeague();
-  const manage = useCan()("discipline.manage");
+  const demo = useAuth().mode === "demo";
+  const manage = useCan()("discipline.manage") && demo;
   const [deleting, setDeleting] = useState<SanctionRecord | null>(null);
   const [editing, setEditing] = useState<Sanction | undefined>();
   if (records.length === 0)
@@ -31,7 +34,8 @@ export function SanctionList({ records, empty }: { records: SanctionRecord[]; em
     <div className="space-y-2">
       {records.map((s) => {
         const p = players.find((x) => x.id === s.playerId);
-        const pr = sanctionProgress(s, matches, players);
+        // En modo api el avance lo calcula el servidor.
+        const pr = s.progress ?? sanctionProgress(s, matches, players);
         return (
           <div key={s.id} className={row}>
             <div className="min-w-0 flex-1">
@@ -106,7 +110,8 @@ export function SanctionList({ records, empty }: { records: SanctionRecord[]; em
 /** Multas con su estado (pendiente/pagada). */
 export function FineList({ fines, empty }: { fines: Fine[]; empty: string }) {
   const { players, getTeam, setFineStatus, deleteFine } = useLeague();
-  const manage = useCan()("discipline.manage");
+  const demo = useAuth().mode === "demo";
+  const manage = useCan()("discipline.manage") && demo;
   const [deleting, setDeleting] = useState<Fine | null>(null);
   const [editing, setEditing] = useState<Fine | undefined>();
   if (fines.length === 0)

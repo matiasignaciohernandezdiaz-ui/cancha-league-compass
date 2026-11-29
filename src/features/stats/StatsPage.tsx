@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, Goal, ShieldCheck, Square } from "lucide-react";
 import {
@@ -13,15 +13,9 @@ import { Panel } from "@/components/common/Panel";
 import { StatCard } from "@/components/common/StatCard";
 import { TeamCrest } from "@/components/common/TeamCrest";
 import { useLeague } from "@/features/league/store";
-import {
-  isPlayed,
-  leaders,
-  scopeMatches,
-  statsByPlayer,
-  statsOf,
-  teamPerformance,
-  type StatsScope,
-} from "@/features/league/selectors";
+import { leaders, statsOf, type StatsScope } from "@/features/league/selectors";
+import { useStatsData } from "@/features/league/server-data";
+import { ServerNotice } from "@/components/common/ServerNotice";
 import { useVisibleTournaments } from "@/features/auth/useCan";
 import { LeaderList } from "./LeaderList";
 import { ScopeFilter } from "./ScopeFilter";
@@ -32,10 +26,8 @@ const hide = "hidden p-3 text-center sm:table-cell";
 
 /** Módulo Estadísticas: todo se calcula desde partidos finalizados, convocatorias y eventos. */
 export function StatsPage() {
-  const { teams, players, matches: allMatches, events, getTeam, currentUser } = useLeague();
-  const tournaments = useVisibleTournaments();
-  const visibleIds = new Set(tournaments.map((t) => t.id));
-  const matches = allMatches.filter((m) => visibleIds.has(m.tournamentId));
+  const { teams, players, getTeam, currentUser } = useLeague();
+  const visibleIds = new Set(useVisibleTournaments().map((t) => t.id));
   const pref = currentUser?.preferences.defaultTournamentId;
   const [scope, setScope] = useState<StatsScope>(() => ({
     tournamentId: pref && visibleIds.has(pref) ? pref : "todos",
@@ -43,14 +35,8 @@ export function StatsPage() {
   }));
   const [teamId, setTeamId] = useState("todos");
 
-  const scoped = useMemo(
-    () => scopeMatches(matches, tournaments, scope),
-    [matches, tournaments, scope],
-  );
-  const stats = useMemo(() => statsByPlayer(scoped, events), [scoped, events]);
-  const perf = useMemo(() => teamPerformance(teams, scoped, events), [teams, scoped, events]);
-  const played = scoped.filter(isPlayed);
-  const goals = played.reduce((n, m) => n + m.homeGoals! + m.awayGoals!, 0);
+  const data = useStatsData(scope);
+  const { players: stats, teams: perf, played, goals } = data;
   const yellow = perf.reduce((n, r) => n + r.yellow, 0);
   const red = perf.reduce((n, r) => n + r.red, 0);
   const cleanSheets = perf.reduce((n, r) => n + r.cleanSheets, 0);
@@ -72,17 +58,18 @@ export function StatsPage() {
         description="Rendimiento de equipos y jugadores calculado con los partidos finalizados."
       />
       <ScopeFilter value={scope} onChange={setScope} />
+      <ServerNotice state={data} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           label="Partidos jugados"
-          value={played.length}
+          value={played}
           delta={`${goals} goles`}
           icon={CalendarDays}
         />
         <StatCard
           label="Promedio de goles"
-          value={played.length ? (goals / played.length).toFixed(2) : "0"}
+          value={played ? (goals / played).toFixed(2) : "0"}
           delta="por partido"
           icon={Goal}
           tone="secondary"

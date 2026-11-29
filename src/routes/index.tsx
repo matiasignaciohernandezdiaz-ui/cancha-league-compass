@@ -12,11 +12,22 @@ import { useLeague } from "@/features/league/store";
 import { useCan, useVisibleMatches, useVisibleTournaments } from "@/features/auth/useCan";
 import {
   currentRound,
-  dashboardSummary,
   mainTournament,
   recentResults,
   upcomingMatches,
 } from "@/features/league/selectors";
+import { useDashboardSummary } from "@/features/league/server-data";
+import { ServerNotice } from "@/components/common/ServerNotice";
+
+const EMPTY_SUMMARY = {
+  teams: 0,
+  activeTeams: 0,
+  players: 0,
+  activeTournaments: 0,
+  activeTournamentNames: [] as string[],
+  matchesPlayed: 0,
+  goals: 0,
+};
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -42,7 +53,8 @@ function Dashboard() {
   const matches = useVisibleMatches();
   const league = { ...useLeague(), tournaments, matches };
   const canDo = useCan();
-  const stats = dashboardSummary(league);
+  const dashboard = useDashboardSummary();
+  const stats = dashboard.summary ?? EMPTY_SUMMARY;
   const upcoming = upcomingMatches(league.matches, 4);
   const results = recentResults(league.matches, 3);
   const main = mainTournament(league.tournaments);
@@ -80,6 +92,7 @@ function Dashboard() {
         </div>
       </div>
 
+      <ServerNotice state={dashboard} />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           label="Equipos"

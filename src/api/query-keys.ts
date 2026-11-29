@@ -3,11 +3,18 @@
 // cómo se cachearán e invalidarán las lecturas cuando exista el backend.
 //   Regla: cada mutación invalida la clave de su módulo y las derivadas que afecta
 //   (p. ej. un evento invalida matches.detail, standings, stats y sanctions).
-import type { MatchQuery, PlayerQuery, StatsQuery, TournamentQuery } from "./contracts";
+import type {
+  MatchQuery,
+  PlayerQuery,
+  SanctionQuery,
+  StatsQuery,
+  TournamentQuery,
+} from "./contracts";
 
 export const queryKeys = {
   me: ["me"] as const,
-  notifications: ["me", "notifications"] as const,
+  notifications: (viewer = "publico") => ["me", "notifications", viewer] as const,
+  dashboard: (viewer = "publico") => ["dashboard", "summary", viewer] as const,
   teams: { all: ["teams"] as const, detail: (id: string) => ["teams", id] as const },
   // `viewer` (id del usuario o "publico") separa la caché de lo que depende de la sesión:
   // birthDate de jugadores y torneos en borrador.
@@ -21,7 +28,9 @@ export const queryKeys = {
     all: ["tournaments"] as const,
     list: (q: TournamentQuery, viewer = "publico") => ["tournaments", "list", q, viewer] as const,
     detail: (id: string) => ["tournaments", id] as const,
-    standings: (id: string) => ["tournaments", id, "standings"] as const,
+    // La tabla de un borrador solo la ve quien puede ver borradores.
+    standings: (id: string, viewer = "publico") =>
+      ["tournaments", id, "standings", viewer] as const,
   },
   matches: {
     all: ["matches"] as const,
@@ -30,10 +39,14 @@ export const queryKeys = {
     events: (id: string) => ["matches", id, "events"] as const,
   },
   stats: {
-    players: (q: StatsQuery) => ["stats", "players", q] as const,
-    teams: (q: StatsQuery) => ["stats", "teams", q] as const,
+    players: (q: StatsQuery, viewer = "publico") => ["stats", "players", q, viewer] as const,
+    teams: (q: StatsQuery, viewer = "publico") => ["stats", "teams", q, viewer] as const,
   },
-  sanctions: { all: ["sanctions"] as const },
-  fines: { all: ["fines"] as const },
+  sanctions: {
+    all: ["sanctions"] as const,
+    list: (q: SanctionQuery, viewer = "publico") => ["sanctions", "list", q, viewer] as const,
+  },
+  // Multas: privadas; cada sesión ve las suyas.
+  fines: { all: ["fines"] as const, list: (viewer: string) => ["fines", "list", viewer] as const },
   users: { all: ["users"] as const, referees: ["users", "referees"] as const },
 } as const;

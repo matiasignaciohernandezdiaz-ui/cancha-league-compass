@@ -1,14 +1,19 @@
 import { useLeague } from "@/features/league/store";
-import { topScorers } from "@/features/league/selectors";
+import { leaders } from "@/features/league/selectors";
+import { useStatsData } from "@/features/league/server-data";
 import { LeaderList } from "@/features/stats/LeaderList";
-import { useVisibleMatches } from "@/features/auth/useCan";
+import { ServerNotice } from "@/components/common/ServerNotice";
+
+const ALL = { tournamentId: "todos", seasonId: "todas" } as const;
 
 export function TopScorers() {
-  const { players, events } = useLeague();
-  const matches = useVisibleMatches();
-  const rows = topScorers(players, matches, events, 4).map((x) => ({
-    player: x.player,
-    value: x.goals,
-  }));
-  return <LeaderList rows={rows} empty="Aún no hay goles registrados." />;
+  const { players } = useLeague();
+  const stats = useStatsData(ALL);
+  if (stats.error || stats.loading) return <ServerNotice state={stats} />;
+  return (
+    <LeaderList
+      rows={leaders(players, stats.players, "goals", 4)}
+      empty="Aún no hay goles registrados."
+    />
+  );
 }

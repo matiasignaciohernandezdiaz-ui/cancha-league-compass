@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 import {
@@ -9,35 +8,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useLeague } from "@/features/league/store";
-import { notificationsFor, type AppNotification } from "@/features/league/notifications";
+import { ServerNotice } from "@/components/common/ServerNotice";
+import { useNotifications, type NotificationItem } from "@/features/league/server-data";
 
-const today = () => new Date().toISOString().slice(0, 10);
-
-/** Campana de la barra superior: notificaciones derivadas de los datos según el rol. */
+/** Campana de la barra superior: notificaciones según el rol (en modo api, las del servidor). */
 export function NotificationsMenu() {
-  const league = useLeague();
-  const { actor, currentUser, notificationsRead, markNotificationsRead } = league;
+  const notifications = useNotifications();
+  const { items, markRead } = notifications;
   const navigate = useNavigate();
-  const items = useMemo(
-    () => notificationsFor(actor, league, today()),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      actor,
-      league.matches,
-      league.tournaments,
-      league.teams,
-      league.players,
-      league.events,
-      league.sanctions,
-      league.fines,
-    ],
-  );
-  const read = new Set(notificationsRead[currentUser?.id ?? "publico"] ?? []);
-  const unread = items.filter((n) => !read.has(n.id));
+  const unread = items.filter((n) => !n.read);
 
-  const open = (n: AppNotification) => {
-    markNotificationsRead([n.id]);
+  const open = (n: NotificationItem) => {
+    if (!n.read) markRead([n.id]);
     if (n.matchId) navigate({ to: "/partidos/$matchId", params: { matchId: n.matchId } });
     else navigate({ to: "/disciplina" });
   };
@@ -62,21 +44,23 @@ export function NotificationsMenu() {
             <button
               type="button"
               className="text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() => markNotificationsRead(unread.map((n) => n.id))}
+              onClick={() => markRead(unread.map((n) => n.id))}
             >
               Marcar todas como leídas
             </button>
           )}
         </div>
         <DropdownMenuSeparator />
-        {items.length === 0 ? (
+        {notifications.error || notifications.loading ? (
+          <ServerNotice state={notifications} />
+        ) : items.length === 0 ? (
           <p className="px-3 py-6 text-center text-sm text-muted-foreground">
             No hay notificaciones.
           </p>
         ) : (
           <div className="max-h-96 overflow-y-auto">
             {items.map((n) => {
-              const isUnread = !read.has(n.id);
+              const isUnread = !n.read;
               return (
                 <DropdownMenuItem
                   key={n.id}
