@@ -151,6 +151,8 @@ function backend(opts: { failTeams?: number } = {}) {
     }
     if (url.startsWith("/seasons")) return json(200, [SEASON]);
     if (url.startsWith("/tournaments")) return json(200, staff ? [PUBLIC_T, DRAFT_T] : [PUBLIC_T]);
+    if (url.startsWith("/matches"))
+      return json(200, { items: [], page: 1, pageSize: 100, total: 0 });
     if (url.startsWith("/players"))
       return json(200, {
         items: [staff ? { ...PLAYER, birthDate: "2000-05-01" } : PLAYER],
@@ -240,7 +242,7 @@ describe("modo api: las pantallas reciben los datos del backend", () => {
     const fetchImpl = vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
       if (url.endsWith("/auth/refresh")) return json(401, { title: "x", status: 401 });
-      if (url.includes("/players"))
+      if (url.includes("/players") || url.includes("/matches"))
         return json(200, { items: [], page: 1, pageSize: 100, total: 0 });
       return json(200, []);
     });

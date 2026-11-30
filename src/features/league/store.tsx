@@ -136,6 +136,7 @@ function useLeagueState(repo: LeagueRepository) {
     setPlayers(d.players);
     setSeasons(d.seasons);
     setTournaments(d.tournaments);
+    setMatches(d.matches);
   }, []);
   useEffect(() => {
     const stored = repo.load();
@@ -189,7 +190,9 @@ function useLeagueState(repo: LeagueRepository) {
       ? sessionUser && toUser(sessionUser)
       : users.find((u) => u.id === currentUserId && u.active);
   const actor = auth.mode === "api" ? apiActor(sessionUser) : actorOf(currentUser, userRoles);
-  const allowed = (a: Action, ctx: PermissionContext = {}) => can(actor, a, ctx);
+  // En modo api el store no acepta cambios: escribe el servidor (actions.ts).
+  const allowed = (a: Action, ctx: PermissionContext = {}) =>
+    auth.mode !== "api" && can(actor, a, ctx);
 
   const getTeam = (id: string) => teams.find((t) => t.id === id);
   const getMatch = (id: string) => matches.find((m) => m.id === id);
@@ -663,6 +666,7 @@ function useLeagueState(repo: LeagueRepository) {
   };
   /** El usuario edita su nombre visible, foto y preferencias; no roles, estado, equipo ni correo. */
   const updateProfile = (input: ProfileInput): UserResult => {
+    if (auth.mode === "api") return { ok: false, errors: { name: DENIED } };
     if (!currentUser) return { ok: false, errors: { name: "Ingresa para editar tu perfil." } };
     const name = input.name.trim();
     if (!name) return { ok: false, errors: { name: "El nombre es obligatorio." } };

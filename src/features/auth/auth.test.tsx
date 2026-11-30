@@ -73,7 +73,7 @@ function backend(
     }
     // Listas públicas (bloque 4): vacías en este backend simulado.
     if (/^\/(teams|seasons|tournaments)(\?|$)/.test(url)) return res(200, []);
-    if (url.startsWith("/players"))
+    if (url.startsWith("/players") || url.startsWith("/matches"))
       return res(200, { items: [], page: 1, pageSize: 100, total: 0 });
     return auth === `Bearer ${valid}` ? res(200, url === "/auth/me" ? user : {}) : res(401);
   });

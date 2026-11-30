@@ -23,6 +23,7 @@ import {
   toTeamPerformance,
   type ServerSanction,
 } from "@/api/derived-reads";
+import { fetchMatchEvents } from "@/api/league-writes";
 import { useAuth } from "@/features/auth/auth-state";
 import { useCan, useVisibleMatches, useVisibleTournaments } from "@/features/auth/useCan";
 import type { StandingRow } from "@/features/standings/compute";
@@ -53,9 +54,6 @@ export interface ServerState {
 export const isBusy = (s: ServerState) => s.loading || !!s.error;
 
 export const ALL_SCOPE: StatsScope = { tournamentId: "todos", seasonId: "todas" };
-
-/** En modo api los partidos aún no se leen del servidor. */
-export const useMatchesAvailable = () => useAuth().mode === "demo";
 
 const READY: ServerState = { loading: false, error: undefined, retry: () => {} };
 
@@ -255,6 +253,22 @@ export function useVisibleFines() {
     };
   const teamOf = (f: Fine) => f.teamId ?? players.find((p) => p.id === f.playerId)?.teamId;
   return { ...READY, fines: fines.filter((f) => canDo("fines.view", { teamId: teamOf(f) })) };
+}
+
+// ---------- Partidos ----------
+
+/** Eventos de un partido (en api se leen solo al abrirlo). */
+export function useMatchEvents(matchId: string) {
+  const api = useApi();
+  const { events } = useLeague();
+  const q = useQuery({
+    queryKey: queryKeys.matches.events(matchId, api?.viewer),
+    queryFn: () => fetchMatchEvents(api!.http, matchId),
+    enabled: !!api?.ready,
+  });
+  return api
+    ? { ...stateOf([q]), events: q.data ?? [] }
+    : { ...READY, events: events.filter((e) => e.matchId === matchId) };
 }
 
 // ---------- Notificaciones ----------

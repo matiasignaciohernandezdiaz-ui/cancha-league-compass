@@ -21,6 +21,7 @@ import { FormField } from "@/components/common/FormField";
 import { Pill } from "@/components/common/Pill";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useLeague } from "@/features/league/store";
+import { useActions } from "@/features/league/actions";
 import { fmtDate, options, seasonStatus } from "@/features/league/labels";
 import type { Errors, Season, SeasonStatus } from "@/features/league/types";
 import { withoutError } from "@/features/league/validation";
@@ -35,7 +36,8 @@ export function SeasonsDialog({
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
-  const { seasons, tournaments, saveSeason, deleteSeason } = useLeague();
+  const { seasons, tournaments } = useLeague();
+  const { saveSeason, deleteSeason } = useActions();
   const [editingId, setEditingId] = useState<string | undefined>();
   const [form, setForm] = useState(empty);
   const [errors, setErrors] = useState<Errors<Season>>({});
@@ -58,12 +60,12 @@ export function SeasonsDialog({
     setForm(rest);
     setErrors({});
   };
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = saveSeason(form, editingId);
+    const res = await saveSeason(form, editingId);
     if (!res.ok) {
       setErrors(res.errors);
-      toast.error("Revisa los campos marcados.");
+      toast.error(res.message ?? "Revisa los campos marcados.");
       return;
     }
     toast.success(editingId ? "Temporada actualizada" : "Temporada creada", {
@@ -205,9 +207,9 @@ export function SeasonsDialog({
               </p>
             ) : undefined
           }
-          onConfirm={() => {
+          onConfirm={async () => {
             if (!deleting) return;
-            const res = deleteSeason(deleting.id);
+            const res = await deleteSeason(deleting.id);
             if (res.ok) toast.success("Temporada eliminada", { description: deleting.name });
             else toast.error("No se pudo eliminar", { description: res.error });
             if (editingId === deleting.id) {

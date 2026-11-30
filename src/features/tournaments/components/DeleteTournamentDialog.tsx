@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useLeague } from "@/features/league/store";
+import { useActions } from "@/features/league/actions";
 import type { Tournament } from "@/features/league/types";
 
 export function DeleteTournamentDialog({
@@ -12,7 +13,8 @@ export function DeleteTournamentDialog({
   onOpenChange: (o: boolean) => void;
   onDeleted?: () => void;
 }) {
-  const { matches, deleteTournament } = useLeague();
+  const { matches } = useLeague();
+  const { deleteTournament } = useActions();
   const n = tournament ? matches.filter((m) => m.tournamentId === tournament.id).length : 0;
   const teams = tournament?.teamIds.length ?? 0;
   return (
@@ -37,9 +39,9 @@ export function DeleteTournamentDialog({
           </>
         ) : undefined
       }
-      onConfirm={() => {
+      onConfirm={async () => {
         if (!tournament) return;
-        const res = deleteTournament(tournament.id);
+        const res = await deleteTournament(tournament.id);
         if (!res.ok) {
           toast.error("No se pudo eliminar", { description: res.error });
           return;

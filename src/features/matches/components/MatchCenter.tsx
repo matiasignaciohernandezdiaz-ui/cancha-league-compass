@@ -20,6 +20,7 @@ import { Panel } from "@/components/common/Panel";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { TeamCrest } from "@/components/common/TeamCrest";
 import { FormField } from "@/components/common/FormField";
+import { useActions } from "@/features/league/actions";
 import { useLeague, useLookups } from "@/features/league/store";
 import { fmtDate } from "@/features/league/labels";
 import {
@@ -45,8 +46,8 @@ const doneLabel: Record<MatchStatus, string> = {
 
 /** Centro de gestión del partido (misma composición que los perfiles existentes). */
 export function MatchCenter({ matchId }: { matchId: string }) {
-  const { matches, users, getMatch, getTeam, setMatchStatus, setMatchNotes, setPenalties } =
-    useLeague();
+  const { matches, users, getMatch, getTeam } = useLeague();
+  const { setMatchStatus, setMatchNotes, setPenalties } = useActions();
   const { tournament } = useLookups();
   const navigate = useNavigate();
   const m = getMatch(matchId);
@@ -93,13 +94,13 @@ export function MatchCenter({ matchId }: { matchId: string }) {
     m.homeGoals === m.awayGoals &&
     eventsOpen(m);
 
-  const changeStatus = (to: MatchStatus) => {
-    const res = setMatchStatus(m.id, to);
+  const changeStatus = async (to: MatchStatus) => {
+    const res = await setMatchStatus(m.id, to);
     if (res.ok) toast.success(doneLabel[to], { description: `${home?.name} vs ${away?.name}` });
     else toast.error("No se pudo cambiar el estado", { description: res.error });
   };
-  const savePens = () => {
-    const res = setPenalties(m.id, Number(pens.home), Number(pens.away));
+  const savePens = async () => {
+    const res = await setPenalties(m.id, Number(pens.home), Number(pens.away));
     if (res.ok) toast.success("Penales registrados");
     else toast.error("Penales no válidos", { description: res.error });
   };
@@ -269,8 +270,8 @@ export function MatchCenter({ matchId }: { matchId: string }) {
                     size="sm"
                     className="font-bold"
                     disabled={notes.trim() === m.notes}
-                    onClick={() => {
-                      const res = setMatchNotes(m.id, notes);
+                    onClick={async () => {
+                      const res = await setMatchNotes(m.id, notes);
                       if (res.ok) toast.success("Observaciones guardadas");
                       else toast.error("No se pudo guardar", { description: res.error });
                     }}

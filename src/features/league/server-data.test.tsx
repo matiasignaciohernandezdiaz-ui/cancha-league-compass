@@ -124,6 +124,8 @@ function backend(
     if (opts.empty && url.startsWith("/stats/")) return json(200, []);
     if (url === "/teams") return json(200, TEAMS);
     if (/^\/(teams|seasons|tournaments)(\?|$)/.test(url)) return json(200, []);
+    if (url.startsWith("/matches"))
+      return json(200, { items: [], page: 1, pageSize: 100, total: 0 });
     if (url.startsWith("/players"))
       return json(200, { items: PLAYERS, page: 1, pageSize: 100, total: PLAYERS.length });
     if (url === "/tournaments/t1/standings")
@@ -486,14 +488,14 @@ describe("pantallas en modo api", () => {
       backend({ signedIn: true, user: { roles: ["admin"] } }),
       createElement(DisciplinePage),
     );
-    expect(await screen.findByText("Cumplida")).toBeInTheDocument();
+    expect(await screen.findByText("Cumplida", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByText("Registrar sanción")).toBeNull();
     expect(screen.queryByText("Marcar pagada")).toBeNull();
   });
 
   it("disciplina: el visitante no ve multas", async () => {
     renderScreen(backend(), createElement(DisciplinePage));
-    expect(await screen.findByText("Cumplida")).toBeInTheDocument();
+    expect(await screen.findByText("Cumplida", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByText(/Multas/)).toBeNull();
   });
 

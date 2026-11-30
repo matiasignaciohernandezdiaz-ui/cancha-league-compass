@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { FormField } from "@/components/common/FormField";
+import { useActions } from "@/features/league/actions";
 import { useLeague, type MatchInput } from "@/features/league/store";
 import { groupName } from "@/features/league/match-rules";
 import type { Errors, Match, MatchStage, Tournament } from "@/features/league/types";
@@ -52,7 +53,8 @@ export function MatchFormDialog({
   match?: Match | undefined;
   defaultTournamentId?: string | undefined;
 }) {
-  const { tournaments, getTeam, saveMatch, referees } = useLeague();
+  const { tournaments, getTeam, referees } = useLeague();
+  const { saveMatch } = useActions();
   const running = tournaments.filter(
     (t) => t.status === "en-curso" || t.id === match?.tournamentId,
   );
@@ -110,9 +112,9 @@ export function MatchFormDialog({
     setForm((f) => ({ ...f, tournamentId: id, stage: stagesFor(nt)[0]!, homeId: "", awayId: "" }));
   };
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = saveMatch(
+    const res = await saveMatch(
       {
         ...form,
         round: form.round.trim() === "" ? NaN : Number(form.round),
@@ -122,7 +124,7 @@ export function MatchFormDialog({
     );
     if (!res.ok) {
       setErrors(res.errors);
-      toast.error(res.errors.status ?? "Revisa los campos marcados.");
+      toast.error(res.message ?? res.errors.status ?? "Revisa los campos marcados.");
       return;
     }
     toast.success(match ? "Partido reprogramado" : "Partido programado", {

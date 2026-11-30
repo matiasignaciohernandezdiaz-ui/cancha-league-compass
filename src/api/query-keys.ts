@@ -34,9 +34,9 @@ export const queryKeys = {
   },
   matches: {
     all: ["matches"] as const,
-    list: (q: MatchQuery) => ["matches", "list", q] as const,
+    list: (q: MatchQuery, viewer = "publico") => ["matches", "list", q, viewer] as const,
     detail: (id: string) => ["matches", id] as const,
-    events: (id: string) => ["matches", id, "events"] as const,
+    events: (id: string, viewer = "publico") => ["matches", id, "events", viewer] as const,
   },
   stats: {
     players: (q: StatsQuery, viewer = "publico") => ["stats", "players", q, viewer] as const,

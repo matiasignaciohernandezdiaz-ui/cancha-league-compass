@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/select";
 import { TeamCrest } from "@/components/common/TeamCrest";
 import { useLeague } from "@/features/league/store";
+import { useActions } from "@/features/league/actions";
 import { autoGroups } from "@/features/league/fixtures";
 import { groupName } from "@/features/league/match-rules";
 import type { Tournament } from "@/features/league/types";
@@ -19,18 +20,19 @@ const toAssignment = (groups: string[][]) =>
 
 /** Asignación de equipos a grupos (antes de generar la fase de grupos). */
 export function GroupsEditor({ tournament: t }: { tournament: Tournament }) {
-  const { getTeam, setGroups } = useLeague();
+  const { getTeam } = useLeague();
+  const { setGroups } = useActions();
   const count = t.groupCount ?? 2;
   const initial = () => toAssignment(t.groups ?? autoGroups(t.teamIds, count));
   const [assign, setAssign] = useState<Record<string, string>>(initial);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => setAssign(initial()), [t.groups, t.teamIds.join(), count]);
 
-  const save = () => {
+  const save = async () => {
     const groups = Array.from({ length: count }, (_, g) =>
       t.teamIds.filter((id) => assign[id] === String(g)),
     );
-    const res = setGroups(t.id, groups);
+    const res = await setGroups(t.id, groups);
     if (res.ok) toast.success("Grupos guardados", { description: t.name });
     else toast.error("Grupos no válidos", { description: res.error });
   };

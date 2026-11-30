@@ -27,9 +27,10 @@ import { TeamCrest } from "@/components/common/TeamCrest";
 import { TournamentStandings } from "@/features/standings/TournamentStandings";
 import { MatchLink } from "@/features/matches/components/MatchLink";
 import { MatchFormDialog } from "@/features/matches/components/MatchFormDialog";
+import { useActions } from "@/features/league/actions";
 import { useLeague, useLookups } from "@/features/league/store";
 import { leaders, rosterOf, tournamentMatches, tournamentStats } from "@/features/league/selectors";
-import { isBusy, useMatchesAvailable, useStatsData } from "@/features/league/server-data";
+import { isBusy, useStatsData } from "@/features/league/server-data";
 import { ServerNotice } from "@/components/common/ServerNotice";
 import { LeaderList } from "@/features/stats/LeaderList";
 import { championOf } from "@/features/league/fixtures";
@@ -53,18 +54,13 @@ import { AccessDenied } from "@/components/common/AccessDenied";
 
 // Misma composición que el perfil de equipo (TeamProfile).
 export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
-  const league = useLeague();
+  const { tournaments, teams, players, matches, getTeam } = useLeague();
   const {
-    tournaments,
-    teams,
-    players,
-    matches,
-    getTeam,
     setInscription,
     setTournamentStatus,
     generateTournamentSchedule,
     generateTournamentNextRound,
-  } = league;
+  } = useActions();
   const [matchFormOpen, setMatchFormOpen] = useState(false);
   const { season } = useLookups();
   const navigate = useNavigate();
@@ -74,7 +70,6 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
   const t = tournaments.find((x) => x.id === tournamentId);
   const canDo = useCan();
   const data = useStatsData(useMemo(() => ({ tournamentId, seasonId: "todas" }), [tournamentId]));
-  const local = useMatchesAvailable();
   const manage = canDo("competition.manage");
   const schedule = canDo("match.schedule");
 
@@ -96,7 +91,6 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
 
   const s = tournamentStats(matches, t.id);
   const ok = !isBusy(data);
-  const draws = local ? s.draws : data.teams.reduce((n, r) => n + r.e, 0) / 2;
   const own = tournamentMatches(matches, t.id);
   const open = inscriptionsOpen(t) && manage;
   const enrolled = t.teamIds.map((id) => getTeam(id)).filter((x) => x !== undefined);
@@ -118,26 +112,26 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
     t.status !== "finalizado" &&
     t.status !== "archivado";
 
-  const generate = () => {
-    const res = generateTournamentSchedule(t.id);
+  const generate = async () => {
+    const res = await generateTournamentSchedule(t.id);
     if (res.ok)
       toast.success("Calendario generado", { description: `${res.count} partidos programados` });
     else toast.error("No se pudo generar", { description: res.error });
   };
-  const advance = () => {
-    const res = generateTournamentNextRound(t.id);
+  const advance = async () => {
+    const res = await generateTournamentNextRound(t.id);
     if (res.ok)
       toast.success("Ronda generada", { description: `${res.count} partidos programados` });
     else toast.error("Aún no se puede avanzar", { description: res.error });
   };
 
-  const changeStatus = (to: TournamentStatus) => {
-    const res = setTournamentStatus(t.id, to);
+  const changeStatus = async (to: TournamentStatus) => {
+    const res = await setTournamentStatus(t.id, to);
     if (res.ok) toast.success(transitionDone[to], { description: t.name });
     else toast.error("No se pudo cambiar el estado", { description: res.error });
   };
-  const enroll = (teamId: string, on: boolean) => {
-    const res = setInscription(t.id, teamId, on);
+  const enroll = async (teamId: string, on: boolean) => {
+    const res = await setInscription(t.id, teamId, on);
     const name = getTeam(teamId)?.name ?? "";
     if (res.ok) {
       toast.success(on ? "Equipo inscrito" : "Equipo retirado", { description: name });
@@ -212,7 +206,7 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
         <StatCard
           label="Partidos jugados"
           value={ok ? data.played : "—"}
-          {...(local ? { delta: `${s.pending} pendientes de ${s.total}` } : {})}
+          delta={`${s.pending} pendientes de ${s.total}`}
           icon={Swords}
           tone="secondary"
         />
@@ -226,8 +220,8 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
         />
         <StatCard
           label="Empates"
-          value={ok ? draws : "—"}
-          {...(local ? { delta: `Local ${s.homeWins} · Visita ${s.awayWins}` } : {})}
+          value={s.draws}
+          delta={`Local ${s.homeWins} · Visita ${s.awayWins}`}
           icon={Trophy}
           tone="secondary"
         />
@@ -252,9 +246,9 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
           </Panel>
           <Panel title="Estadísticas">
             <dl className="space-y-2 text-sm">
-              <Row k="Victorias locales" v={local ? s.homeWins : "—"} />
-              <Row k="Empates" v={ok ? draws : "—"} />
-              <Row k="Victorias visitantes" v={local ? s.awayWins : "—"} />
+              <Row k="Victorias locales" v={s.homeWins} />
+              <Row k="Empates" v={s.draws} />
+              <Row k="Victorias visitantes" v={s.awayWins} />
               <Row
                 k="Mayor goleada"
                 v={
@@ -362,7 +356,7 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
           <Panel
             title={`Partidos (${own.length})`}
             action={
-              local && t.status === "en-curso" && schedule ? (
+              t.status === "en-curso" && schedule ? (
                 <div className="flex flex-wrap justify-end gap-2">
                   {!hasInitialSchedule && (
                     <Button size="sm" className="font-bold" onClick={generate}>
@@ -390,11 +384,9 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
           >
             {own.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground">
-                {!local
-                  ? "Los partidos aún no están disponibles."
-                  : t.status === "en-curso"
-                    ? "Genera el calendario o programa partidos manualmente."
-                    : "Activa el torneo para programar sus partidos."}
+                {t.status === "en-curso"
+                  ? "Genera el calendario o programa partidos manualmente."
+                  : "Activa el torneo para programar sus partidos."}
               </p>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">

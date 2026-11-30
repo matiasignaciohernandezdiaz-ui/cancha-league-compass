@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { FormField } from "@/components/common/FormField";
 import { useLeague } from "@/features/league/store";
+import { useActions } from "@/features/league/actions";
 import { options, playerStatus } from "@/features/league/labels";
 import { positionLabel, type Errors, type Player, type Position } from "@/features/league/types";
 import { PlayerAvatar } from "./PlayerBits";
@@ -51,7 +52,8 @@ export function PlayerFormDialog({
   player?: Player | undefined;
   defaultTeamId?: string | undefined;
 }) {
-  const { teams: allTeams, savePlayer, getTeam } = useLeague();
+  const { teams: allTeams, getTeam } = useLeague();
+  const { savePlayer } = useActions();
   const canDo = useCan();
   // Solo los equipos a los que el usuario puede asignar jugadores (p. ej. el delegado, el suyo).
   const teams = allTeams.filter((t) =>
@@ -91,17 +93,17 @@ export function PlayerFormDialog({
     reader.readAsDataURL(file);
   };
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const input: Omit<Player, "id"> = {
       ...form,
       number: form.number.trim() === "" ? NaN : Number(form.number),
       nationality: form.nationality.trim(),
     };
-    const res = savePlayer(input, player?.id);
+    const res = await savePlayer(input, player?.id);
     if (!res.ok) {
       setErrors(res.errors);
-      toast.error("Revisa los campos marcados.");
+      toast.error(res.message ?? "Revisa los campos marcados.");
       return;
     }
     const moved = player && player.teamId !== res.item.teamId;

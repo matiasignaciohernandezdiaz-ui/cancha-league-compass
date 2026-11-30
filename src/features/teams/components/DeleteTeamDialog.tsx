@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { buttonVariants } from "@/components/ui/button";
 import { useLeague } from "@/features/league/store";
+import { useActions } from "@/features/league/actions";
 import { teamAssociations } from "@/features/league/selectors";
 import type { TeamRecord } from "../types";
 
@@ -27,6 +28,7 @@ export function DeleteTeamDialog({
   onDeleted?: () => void;
 }) {
   const league = useLeague();
+  const { deleteTeam } = useActions();
   const assoc = team ? teamAssociations(league, team.id) : null;
   const linked =
     !!assoc && (assoc.players > 0 || assoc.matches > 0 || assoc.tournaments.length > 0);
@@ -65,9 +67,9 @@ export function DeleteTeamDialog({
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
           <AlertDialogAction
             className={buttonVariants({ variant: "destructive" })}
-            onClick={() => {
+            onClick={async () => {
               if (!team) return;
-              const res = league.deleteTeam(team.id);
+              const res = await deleteTeam(team.id);
               if (!res.ok) {
                 toast.error("No se pudo eliminar", { description: res.error });
                 return;

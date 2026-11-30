@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useLeague } from "@/features/league/store";
+import { useActions } from "@/features/league/actions";
 import type { Match } from "@/features/league/types";
 
 export function DeleteMatchDialog({
@@ -12,7 +13,8 @@ export function DeleteMatchDialog({
   onOpenChange: (o: boolean) => void;
   onDeleted?: () => void;
 }) {
-  const { events, getTeam, deleteMatch } = useLeague();
+  const { events, getTeam } = useLeague();
+  const { deleteMatch } = useActions();
   const n = match ? events.filter((e) => e.matchId === match.id).length : 0;
   const finished = match?.status === "finalizado";
   const title = match
@@ -37,9 +39,9 @@ export function DeleteMatchDialog({
           </>
         ) : undefined
       }
-      onConfirm={() => {
+      onConfirm={async () => {
         if (!match) return;
-        const res = deleteMatch(match.id);
+        const res = await deleteMatch(match.id);
         if (!res.ok) {
           toast.error("No se pudo eliminar", { description: res.error });
           return;

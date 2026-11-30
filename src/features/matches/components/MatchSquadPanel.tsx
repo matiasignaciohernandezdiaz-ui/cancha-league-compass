@@ -5,6 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Panel } from "@/components/common/Panel";
 import { TeamCrest } from "@/components/common/TeamCrest";
 import { useLeague } from "@/features/league/store";
+import { useActions } from "@/features/league/actions";
 import { rosterOf } from "@/features/league/selectors";
 import { MIN_SQUAD } from "@/features/league/match-rules";
 import { PlayerStatusBadge } from "@/features/players/components/PlayerBits";
@@ -13,7 +14,8 @@ import { useCan } from "@/features/auth/useCan";
 
 /** Convocatoria de un equipo: solo jugadores de su plantilla; los suspendidos no se pueden convocar. */
 function SquadColumn({ match, side }: { match: Match; side: "home" | "away" }) {
-  const { players, getTeam, setSquad } = useLeague();
+  const { players, getTeam } = useLeague();
+  const { setSquad } = useActions();
   const teamId = side === "home" ? match.homeId : match.awayId;
   const saved = side === "home" ? match.homeSquad : match.awaySquad;
   const team = getTeam(teamId);
@@ -27,8 +29,8 @@ function SquadColumn({ match, side }: { match: Match; side: "home" | "away" }) {
   useEffect(() => setSelected(saved), [saved]);
   const dirty = selected.length !== saved.length || selected.some((id) => !saved.includes(id));
 
-  const save = (ids: string[]) => {
-    const res = setSquad(match.id, side, ids);
+  const save = async (ids: string[]) => {
+    const res = await setSquad(match.id, side, ids);
     if (res.ok)
       toast.success("Convocatoria guardada", {
         description: `${team?.name ?? ""}: ${ids.length} jugadores`,

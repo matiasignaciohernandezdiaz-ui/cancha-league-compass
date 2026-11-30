@@ -16,10 +16,8 @@ import {
   recentResults,
   upcomingMatches,
 } from "@/features/league/selectors";
-import { isBusy, useDashboardSummary, useMatchesAvailable } from "@/features/league/server-data";
+import { isBusy, useDashboardSummary } from "@/features/league/server-data";
 import { ServerNotice } from "@/components/common/ServerNotice";
-
-const MATCHES_PENDING = "Los partidos aún no están disponibles.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -47,7 +45,6 @@ function Dashboard() {
   const canDo = useCan();
   const dashboard = useDashboardSummary();
   const stats = isBusy(dashboard) ? undefined : dashboard.summary;
-  const matchesAvailable = useMatchesAvailable();
   const upcoming = upcomingMatches(league.matches, 4);
   const results = recentResults(league.matches, 3);
   const main = mainTournament(league.tournaments);
@@ -134,7 +131,7 @@ function Dashboard() {
             </div>
           }
         >
-          {matchesAvailable ? <ActivityChart /> : empty(MATCHES_PENDING)}
+          <ActivityChart />
         </Panel>
         <Panel
           title="Clasificación"
@@ -163,14 +160,14 @@ function Dashboard() {
           <div className="space-y-3">
             {upcoming.length
               ? upcoming.map((m) => <MatchLink key={m.id} match={m} />)
-              : empty(matchesAvailable ? "No hay partidos programados." : MATCHES_PENDING)}
+              : empty("No hay partidos programados.")}
           </div>
         </Panel>
         <Panel title="Últimos resultados">
           <div className="space-y-3">
             {results.length
               ? results.map((m) => <MatchLink key={m.id} match={m} />)
-              : empty(matchesAvailable ? "Aún no hay resultados." : MATCHES_PENDING)}
+              : empty("Aún no hay resultados.")}
           </div>
         </Panel>
         <Panel

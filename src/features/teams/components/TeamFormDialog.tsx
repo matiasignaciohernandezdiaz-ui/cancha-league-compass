@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select";
 import { TeamCrest } from "@/components/common/TeamCrest";
 import { FormField } from "@/components/common/FormField";
-import { useTeams } from "../store";
+import { useActions } from "@/features/league/actions";
 import type { TeamInput, TeamRecord } from "../types";
 import type { TeamErrors } from "../validation";
 import { shortCode } from "../validation";
@@ -48,7 +48,7 @@ export function TeamFormDialog({
   team?: TeamRecord | undefined;
   onSaved?: (t: TeamRecord) => void;
 }) {
-  const { createTeam, updateTeam } = useTeams();
+  const { createTeam, updateTeam } = useActions();
   const [form, setForm] = useState<TeamInput>(empty);
   const [errors, setErrors] = useState<TeamErrors>({});
 
@@ -81,12 +81,12 @@ export function TeamFormDialog({
     reader.readAsDataURL(file);
   };
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = team ? updateTeam(team.id, form) : createTeam(form);
+    const res = await (team ? updateTeam(team.id, form) : createTeam(form));
     if (!res.ok) {
       setErrors(res.errors);
-      toast.error("Revisa los campos marcados.");
+      toast.error(res.message ?? "Revisa los campos marcados.");
       return;
     }
     toast.success(team ? "Equipo actualizado" : "Equipo registrado", {

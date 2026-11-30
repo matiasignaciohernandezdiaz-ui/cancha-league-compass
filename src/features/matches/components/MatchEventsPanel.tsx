@@ -14,6 +14,9 @@ import {
 import { Panel } from "@/components/common/Panel";
 import { FormField } from "@/components/common/FormField";
 import { useLeague } from "@/features/league/store";
+import { useActions } from "@/features/league/actions";
+import { useMatchEvents } from "@/features/league/server-data";
+import { ServerNotice } from "@/components/common/ServerNotice";
 import { eventTypeLabel, eventsOpen, type EventInput } from "@/features/league/match-rules";
 import type { Match, MatchEvent, MatchEventType, Player } from "@/features/league/types";
 import { useCan } from "@/features/auth/useCan";
@@ -34,10 +37,12 @@ function EventIcon({ type }: { type: MatchEventType }) {
 
 /** Línea de tiempo de eventos y formulario para registrarlos (solo con el partido en juego). */
 export function MatchEventsPanel({ match }: { match: Match }) {
-  const { events, players, getTeam, addEvent, removeEvent } = useLeague();
+  const { players, getTeam } = useLeague();
+  const { addEvent, removeEvent } = useActions();
+  const matchEvents = useMatchEvents(match.id);
   const canOperate = useCan()("match.operate", { match });
   const open = eventsOpen(match) && canOperate;
-  const own = events.filter((e) => e.matchId === match.id).sort((a, b) => a.minute - b.minute);
+  const own = [...matchEvents.events].sort((a, b) => a.minute - b.minute);
   const name = (id?: string) => {
     const p = players.find((x) => x.id === id);
     return p ? `${p.firstName} ${p.lastName}` : "Jugador eliminado";
@@ -76,16 +81,16 @@ export function MatchEventsPanel({ match }: { match: Match }) {
     .filter((p): p is Player => !!p)
     .sort((a, b) => a.number - b.number);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const { minuteText, ...input } = form;
-    const res = addEvent(match.id, {
+    const res = await addEvent(match.id, {
       ...input,
       minute: minuteText.trim() === "" ? NaN : Number(minuteText),
     });
     if (!res.ok) {
       setErrors(res.errors);
-      toast.error(res.errors.type ?? "Revisa los datos del evento.");
+      toast.error(res.message ?? res.errors.type ?? "Revisa los datos del evento.");
       return;
     }
     toast.success(`${eventTypeLabel[form.type]} registrado`, {
@@ -122,7 +127,9 @@ export function MatchEventsPanel({ match }: { match: Match }) {
 
   return (
     <Panel title={`Eventos (${own.length})`}>
-      {own.length === 0 ? (
+      {matchEvents.loading || matchEvents.error ? (
+        <ServerNotice state={matchEvents} />
+      ) : own.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">
           {open
             ? "Registra los goles, tarjetas y cambios del partido."
@@ -147,8 +154,8 @@ export function MatchEventsPanel({ match }: { match: Match }) {
                     size="icon"
                     variant="ghost"
                     className="h-8 w-8 text-destructive hover:text-destructive"
-                    onClick={() => {
-                      const res = removeEvent(e.id);
+                    onClick={async () => {
+                      const res = await removeEvent(match.id, e.id);
                       if (!res.ok) toast.error("No se pudo eliminar", { description: res.error });
                     }}
                     aria-label={`Eliminar evento del minuto ${e.minute}`}

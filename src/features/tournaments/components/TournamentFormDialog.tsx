@@ -23,6 +23,7 @@ import {
 import { FormField } from "@/components/common/FormField";
 import { TeamCrest } from "@/components/common/TeamCrest";
 import { useLeague } from "@/features/league/store";
+import { useActions } from "@/features/league/actions";
 import { formatLabel } from "@/features/league/labels";
 import {
   formatLocked,
@@ -49,7 +50,8 @@ export function TournamentFormDialog({
   onOpenChange: (o: boolean) => void;
   tournament?: Tournament | undefined;
 }) {
-  const { teams, seasons, matches, saveTournament } = useLeague();
+  const { teams, seasons, matches } = useLeague();
+  const { saveTournament } = useActions();
   const [errors, setErrors] = useState<Errors<Tournament>>({});
   const defaultSeason = seasons.find((s) => s.status === "en-curso")?.id ?? seasons[0]?.id ?? "";
   const blank = (): TournamentForm => ({
@@ -97,12 +99,12 @@ export function TournamentFormDialog({
   const toggleTeam = (id: string, on: boolean) =>
     set("teamIds", on ? [...form.teamIds, id] : form.teamIds.filter((x) => x !== id));
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = saveTournament(toInput(), tournament?.id);
+    const res = await saveTournament(toInput(), tournament?.id);
     if (!res.ok) {
       setErrors(res.errors);
-      toast.error("Revisa los campos marcados.");
+      toast.error(res.message ?? "Revisa los campos marcados.");
       return;
     }
     toast.success(tournament ? "Torneo actualizado" : "Torneo creado", {

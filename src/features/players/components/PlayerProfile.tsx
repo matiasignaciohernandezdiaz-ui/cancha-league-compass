@@ -23,7 +23,6 @@ import { eventTypeLabel } from "@/features/league/match-rules";
 import {
   ALL_SCOPE,
   isBusy,
-  useMatchesAvailable,
   useSanctionRecords,
   useStatsData,
   useVisibleFines,
@@ -58,7 +57,6 @@ export function PlayerProfile({ playerId }: { playerId: string }) {
   const statsData = useStatsData(ALL_SCOPE);
   const sanctionData = useSanctionRecords(ALL_SCOPE, playerId);
   const fineData = useVisibleFines();
-  const matchesAvailable = useMatchesAvailable();
   const player = players.find((p) => p.id === playerId);
   const [editOpen, setEditOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -233,9 +231,7 @@ export function PlayerProfile({ playerId }: { playerId: string }) {
         <Panel title="Historial" className="min-w-0 lg:col-span-2">
           {history.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
-              {matchesAvailable
-                ? "Aún no ha sido convocado a ningún partido."
-                : "Los partidos aún no están disponibles."}
+              Aún no ha sido convocado a ningún partido.
             </p>
           ) : (
             <div className="space-y-3">
