@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createSession, CSRF_COOKIE } from "@/api/session";
 import { statusMessage } from "@/api/errors";
@@ -17,7 +17,22 @@ import {
   useVisibleFines,
 } from "./server-data";
 import { LeagueProvider, useLeague } from "./store";
+import { createHttpClient } from "@/api/http";
+import { fetchAllFines, markNotificationsRead, toGroupRows, toMatch } from "@/api/derived-reads";
+import { StatsPage } from "@/features/stats/StatsPage";
+import { DisciplinePage } from "@/features/discipline/DisciplinePage";
+import { TeamProfile } from "@/features/teams/components/TeamProfile";
+import { PlayerProfile } from "@/features/players/components/PlayerProfile";
+import { useRemoteStatus } from "./remote-status";
 import type { Tournament } from "./types";
+
+vi.mock("@tanstack/react-router", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-router")>()),
+  useNavigate: () => vi.fn(),
+  Link: ({ children }: { children: ReactNode }) => createElement("a", null, children),
+}));
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
 
 const json = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status });
@@ -52,8 +67,42 @@ const org = {
   roles: ["organizador"],
 };
 
+const TEAMS = [
+  {
+    id: "a",
+    name: "Halcones",
+    short: "HAL",
+    coach: "",
+    description: "",
+    color: "#fff",
+    status: "activo",
+    createdAt: "2026-01-01",
+  },
+];
+const PLAYERS = [
+  {
+    id: "p1",
+    firstName: "Ana",
+    lastName: "Pérez",
+    teamId: "a",
+    position: "DEL",
+    number: 9,
+    nationality: "CL",
+    status: "activo",
+  },
+];
+
 /** Backend simulado: registra cada petición y responde según el Bearer. */
-function backend(opts: { failDashboard?: number; signedIn?: boolean } = {}) {
+function backend(
+  opts: {
+    failDashboard?: number;
+    signedIn?: boolean;
+    user?: object;
+    fail?: string;
+    empty?: boolean;
+  } = {},
+) {
+  const me = { ...org, ...opts.user };
   const calls: { method: string; url: string; body?: unknown }[] = [];
   let failDashboard = opts.failDashboard ?? 0;
   const read = new Set<string>();
@@ -66,13 +115,17 @@ function backend(opts: { failDashboard?: number; signedIn?: boolean } = {}) {
     const staff = (init?.headers as Record<string, string>)["Authorization"] === "Bearer t";
     if (url === "/auth/refresh")
       return opts.signedIn
-        ? json(200, { accessToken: "t", expiresIn: 600, user: org })
+        ? json(200, { accessToken: "t", expiresIn: 600, user: me })
         : json(401, { title: "x", status: 401 });
     if (url === "/auth/login") return json(200, { accessToken: "t", expiresIn: 600, user: org });
-    if (url === "/auth/me") return json(200, org);
+    if (url === "/auth/me") return json(200, me);
+    if (opts.fail && url.startsWith(opts.fail))
+      return json(503, { title: "detalle interno", status: 503 });
+    if (opts.empty && url.startsWith("/stats/")) return json(200, []);
+    if (url === "/teams") return json(200, TEAMS);
     if (/^\/(teams|seasons|tournaments)(\?|$)/.test(url)) return json(200, []);
     if (url.startsWith("/players"))
-      return json(200, { items: [], page: 1, pageSize: 100, total: 0 });
+      return json(200, { items: PLAYERS, page: 1, pageSize: 100, total: PLAYERS.length });
     if (url === "/tournaments/t1/standings")
       return json(200, { rows: [row("b", 2, 0, 5, 1), row("a", 0, 2, 1, 5)] });
     if (url.startsWith("/stats/teams"))
@@ -118,7 +171,21 @@ function backend(opts: { failDashboard?: number; signedIn?: boolean } = {}) {
       });
     if (url.startsWith("/fines"))
       return staff
-        ? json(200, { items: [{ id: "f1" }], page: 1, pageSize: 100, total: 1 })
+        ? json(200, {
+            items: [
+              {
+                id: "f1",
+                playerId: "p1",
+                amount: 5000,
+                reason: "Roja",
+                date: "2026-03-01",
+                status: "pendiente",
+              },
+            ],
+            page: 1,
+            pageSize: 100,
+            total: 1,
+          })
         : json(401, { title: "x", status: 401 });
     if (url === "/me/notifications")
       return json(200, [
@@ -300,5 +367,141 @@ describe("modo demo sin cambios", () => {
     expect(dash.loading).toBe(false);
     expect(dash.summary!.teams).toBe(dashboardSummary(league).teams);
     expect(standings.rows.length).toBeGreaterThan(0);
+  });
+});
+
+function renderScreen(api: ReturnType<typeof backend>, screenNode: ReactNode) {
+  // Como en la aplicación: la página se muestra cuando los datos base ya están en el store.
+  const Gate = () => (useRemoteStatus().status === "ready" ? screenNode : null);
+  return render(
+    createElement(QueryClientProvider, {
+      client: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+      children: createElement(AuthProvider, {
+        mode: "api",
+        session: api.session,
+        children: createElement(LeagueProvider, {
+          repository: emptyRepository,
+          children: createElement(Gate),
+        }),
+      }),
+    }),
+  );
+}
+
+describe("repositorio y adaptadores", () => {
+  it("multas: recorre todas las páginas", async () => {
+    const urls: string[] = [];
+    const http = createHttpClient({
+      baseUrl: "",
+      fetchImpl: vi.fn(async (input: string | URL | Request) => {
+        urls.push(String(input));
+        const first = String(input).includes("page=1&");
+        const items = Array.from({ length: first ? 100 : 20 }, () => ({}));
+        return json(200, { items, page: 1, pageSize: 100, total: 120 });
+      }),
+    });
+    expect(await fetchAllFines(http)).toHaveLength(120);
+    expect(urls).toEqual(["/fines?page=1&pageSize=100", "/fines?page=2&pageSize=100"]);
+  });
+
+  it("marcar leídas respeta el máximo de 200 ids por petición", async () => {
+    const sizes: number[] = [];
+    const http = createHttpClient({
+      baseUrl: "",
+      fetchImpl: vi.fn(async (_: string | URL | Request, init?: RequestInit) => {
+        sizes.push(JSON.parse(String(init!.body)).ids.length);
+        return json(204);
+      }),
+    });
+    await markNotificationsRead(
+      http,
+      Array.from({ length: 450 }, (_, i) => `multa:${i}`),
+    );
+    expect(sizes).toEqual([200, 200, 50]);
+  });
+
+  it("agrupa filas en el orden del servidor, también con grupos sin filas", () => {
+    const g = toGroupRows([
+      { ...row("x", 1, 0, 1, 0), group: 2 },
+      { ...row("y", 0, 1, 0, 1), group: 0 },
+    ]);
+    expect(Array.from(g, (r) => r.map((x) => x.teamId))).toEqual([["y"], [], ["x"]]);
+  });
+
+  it("las notas privadas omitidas por el servidor quedan vacías", () => {
+    expect(toMatch({ id: "m" } as Parameters<typeof toMatch>[0]).notes).toBe("");
+  });
+});
+
+describe("permisos por rol", () => {
+  it.each([
+    ["admin", { roles: ["admin"] }, 1],
+    ["organizador", { roles: ["organizador"] }, 1],
+    ["delegado con equipo", { roles: ["delegado"], teamId: "a" }, 1],
+    ["árbitro", { roles: ["arbitro"] }, 0],
+  ])("multas: %s", async (_, user, requests) => {
+    const api = backend({ signedIn: true, user });
+    const { result } = renderApi(api, () => useVisibleFines());
+    await waitFor(() => expect(result.current.value.loading).toBe(false));
+    expect(result.current.value.error).toBeUndefined();
+    expect(gets(api, "/fines")).toHaveLength(requests);
+    expect(result.current.value.fines).toHaveLength(requests);
+  });
+
+  it("el filtro por jugador se aplica en el servidor", async () => {
+    const api = backend();
+    renderApi(api, () => useSanctionRecords(ALL, "p1"));
+    await waitFor(() => expect(gets(api, "/sanctions")).toHaveLength(1));
+    expect(gets(api, "/sanctions")[0]!.url).toContain("playerId=p1");
+  });
+
+  it("si marcar leída falla se avisa y vuelve a quedar sin leer", async () => {
+    const api = backend({ signedIn: true, fail: "/me/notifications/read" });
+    const { result } = renderApi(api, () => useNotifications());
+    await waitFor(() => expect(result.current.value.items).toHaveLength(2));
+    act(() => result.current.value.markRead(["multa:f1"]));
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    expect(JSON.stringify(toastError.mock.calls)).not.toContain("detalle interno");
+    await waitFor(() => expect(result.current.value.items.every((n) => !n.read)).toBe(true));
+  });
+});
+
+describe("pantallas en modo api", () => {
+  it("estadísticas: con error no hay ceros ni tablas, solo el aviso y el reintento", async () => {
+    renderScreen(backend({ fail: "/stats/teams" }), createElement(StatsPage));
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    expect(screen.queryByText("Partidos jugados")).toBeNull();
+    expect(screen.queryByText("detalle interno")).toBeNull();
+  });
+
+  it("estadísticas: sin resultados muestra los estados vacíos", async () => {
+    renderScreen(backend({ empty: true }), createElement(StatsPage));
+    expect(
+      await screen.findByText("No hay partidos finalizados en este alcance."),
+    ).toBeInTheDocument();
+  });
+
+  it("disciplina: avance del servidor y, en modo api, sin escrituras locales ni para admin", async () => {
+    renderScreen(
+      backend({ signedIn: true, user: { roles: ["admin"] } }),
+      createElement(DisciplinePage),
+    );
+    expect(await screen.findByText("Cumplida")).toBeInTheDocument();
+    expect(screen.queryByText("Registrar sanción")).toBeNull();
+    expect(screen.queryByText("Marcar pagada")).toBeNull();
+  });
+
+  it("disciplina: el visitante no ve multas", async () => {
+    renderScreen(backend(), createElement(DisciplinePage));
+    expect(await screen.findByText("Cumplida")).toBeInTheDocument();
+    expect(screen.queryByText(/Multas/)).toBeNull();
+  });
+
+  it("los perfiles de equipo y jugador muestran los valores del servidor", async () => {
+    const { unmount } = renderScreen(backend(), createElement(TeamProfile, { teamId: "a" }));
+    expect(await screen.findByText("50% de efectividad")).toBeInTheDocument();
+    unmount();
+    renderScreen(backend(), createElement(PlayerProfile, { playerId: "p1" }));
+    expect(await screen.findByText("1.50 por partido")).toBeInTheDocument();
   });
 });

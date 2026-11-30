@@ -16,18 +16,10 @@ import {
   recentResults,
   upcomingMatches,
 } from "@/features/league/selectors";
-import { useDashboardSummary } from "@/features/league/server-data";
+import { isBusy, useDashboardSummary, useMatchesAvailable } from "@/features/league/server-data";
 import { ServerNotice } from "@/components/common/ServerNotice";
 
-const EMPTY_SUMMARY = {
-  teams: 0,
-  activeTeams: 0,
-  players: 0,
-  activeTournaments: 0,
-  activeTournamentNames: [] as string[],
-  matchesPlayed: 0,
-  goals: 0,
-};
+const MATCHES_PENDING = "Los partidos aún no están disponibles.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -54,7 +46,8 @@ function Dashboard() {
   const league = { ...useLeague(), tournaments, matches };
   const canDo = useCan();
   const dashboard = useDashboardSummary();
-  const stats = dashboard.summary ?? EMPTY_SUMMARY;
+  const stats = isBusy(dashboard) ? undefined : dashboard.summary;
+  const matchesAvailable = useMatchesAvailable();
   const upcoming = upcomingMatches(league.matches, 4);
   const results = recentResults(league.matches, 3);
   const main = mainTournament(league.tournaments);
@@ -96,27 +89,29 @@ function Dashboard() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           label="Equipos"
-          value={stats.teams}
-          delta={`${stats.activeTeams} activos`}
+          value={stats?.teams ?? "—"}
+          {...(stats ? { delta: `${stats.activeTeams} activos` } : {})}
           icon={Shield}
         />
         <StatCard
           label="Jugadores registrados"
-          value={stats.players}
-          delta={`En ${stats.teams} equipos`}
+          value={stats?.players ?? "—"}
+          {...(stats ? { delta: `En ${stats.teams} equipos` } : {})}
           icon={Users}
           tone="secondary"
         />
         <StatCard
           label="Torneos activos"
-          value={stats.activeTournaments}
-          delta={stats.activeTournamentNames.join(" · ") || "Sin torneos en curso"}
+          value={stats?.activeTournaments ?? "—"}
+          {...(stats
+            ? { delta: stats.activeTournamentNames.join(" · ") || "Sin torneos en curso" }
+            : {})}
           icon={Trophy}
         />
         <StatCard
           label="Partidos disputados"
-          value={stats.matchesPlayed}
-          delta={`${stats.goals} goles anotados`}
+          value={stats?.matchesPlayed ?? "—"}
+          {...(stats ? { delta: `${stats.goals} goles anotados` } : {})}
           icon={CalendarDays}
           tone="secondary"
         />
@@ -139,7 +134,7 @@ function Dashboard() {
             </div>
           }
         >
-          <ActivityChart />
+          {matchesAvailable ? <ActivityChart /> : empty(MATCHES_PENDING)}
         </Panel>
         <Panel
           title="Clasificación"
@@ -168,14 +163,14 @@ function Dashboard() {
           <div className="space-y-3">
             {upcoming.length
               ? upcoming.map((m) => <MatchLink key={m.id} match={m} />)
-              : empty("No hay partidos programados.")}
+              : empty(matchesAvailable ? "No hay partidos programados." : MATCHES_PENDING)}
           </div>
         </Panel>
         <Panel title="Últimos resultados">
           <div className="space-y-3">
             {results.length
               ? results.map((m) => <MatchLink key={m.id} match={m} />)
-              : empty("Aún no hay resultados.")}
+              : empty(matchesAvailable ? "Aún no hay resultados." : MATCHES_PENDING)}
           </div>
         </Panel>
         <Panel

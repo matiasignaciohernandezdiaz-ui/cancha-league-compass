@@ -71,8 +71,14 @@ export const fetchAllFines = (http: HttpClient) =>
 export const fetchNotifications = (http: HttpClient) =>
   http.request<NotificationDto[]>("GET", "/me/notifications");
 
-export const markNotificationsRead = (http: HttpClient, ids: string[]) =>
-  http.request<void>("POST", "/me/notifications/read", { body: { ids } });
+const MAX_READ_IDS = 200;
+
+export async function markNotificationsRead(http: HttpClient, ids: string[]) {
+  for (let i = 0; i < ids.length; i += MAX_READ_IDS)
+    await http.request<void>("POST", "/me/notifications/read", {
+      body: { ids: ids.slice(i, i + MAX_READ_IDS) },
+    });
+}
 
 // ---------- Adaptadores al modelo visual ----------
 
@@ -94,7 +100,7 @@ export const toStandingRow = (r: Omit<StandingRowDto, "group">): StandingRow => 
 export function toGroupRows(rows: StandingRowDto[]): StandingRow[][] {
   const groups: StandingRow[][] = [];
   for (const r of rows) (groups[r.group ?? 0] ??= []).push(toStandingRow(r));
-  return groups.map((g) => g ?? []);
+  return Array.from(groups, (g) => g ?? []);
 }
 
 export const toTeamPerformance = (r: TeamPerformanceDto): TeamPerformance => ({

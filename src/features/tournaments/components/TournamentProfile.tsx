@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -28,12 +28,9 @@ import { TournamentStandings } from "@/features/standings/TournamentStandings";
 import { MatchLink } from "@/features/matches/components/MatchLink";
 import { MatchFormDialog } from "@/features/matches/components/MatchFormDialog";
 import { useLeague, useLookups } from "@/features/league/store";
-import {
-  rosterOf,
-  tournamentMatches,
-  tournamentScorers,
-  tournamentStats,
-} from "@/features/league/selectors";
+import { leaders, rosterOf, tournamentMatches, tournamentStats } from "@/features/league/selectors";
+import { isBusy, useMatchesAvailable, useStatsData } from "@/features/league/server-data";
+import { ServerNotice } from "@/components/common/ServerNotice";
 import { LeaderList } from "@/features/stats/LeaderList";
 import { championOf } from "@/features/league/fixtures";
 import { roundLabel } from "@/features/league/match-rules";
@@ -76,6 +73,8 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
   const [toEnroll, setToEnroll] = useState("");
   const t = tournaments.find((x) => x.id === tournamentId);
   const canDo = useCan();
+  const data = useStatsData(useMemo(() => ({ tournamentId, seasonId: "todas" }), [tournamentId]));
+  const local = useMatchesAvailable();
   const manage = canDo("competition.manage");
   const schedule = canDo("match.schedule");
 
@@ -96,6 +95,8 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
     );
 
   const s = tournamentStats(matches, t.id);
+  const ok = !isBusy(data);
+  const draws = local ? s.draws : data.teams.reduce((n, r) => n + r.e, 0) / 2;
   const own = tournamentMatches(matches, t.id);
   const open = inscriptionsOpen(t) && manage;
   const enrolled = t.teamIds.map((id) => getTeam(id)).filter((x) => x !== undefined);
@@ -210,21 +211,23 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
         />
         <StatCard
           label="Partidos jugados"
-          value={s.played}
-          delta={`${s.pending} pendientes de ${s.total}`}
+          value={ok ? data.played : "—"}
+          {...(local ? { delta: `${s.pending} pendientes de ${s.total}` } : {})}
           icon={Swords}
           tone="secondary"
         />
         <StatCard
           label="Goles"
-          value={s.goals}
-          {...(s.played ? { delta: `${s.avgGoals.toFixed(2)} por partido` } : {})}
+          value={ok ? data.goals : "—"}
+          {...(ok && data.played
+            ? { delta: `${(data.goals / data.played).toFixed(2)} por partido` }
+            : {})}
           icon={Goal}
         />
         <StatCard
           label="Empates"
-          value={s.draws}
-          delta={`Local ${s.homeWins} · Visita ${s.awayWins}`}
+          value={ok ? draws : "—"}
+          {...(local ? { delta: `Local ${s.homeWins} · Visita ${s.awayWins}` } : {})}
           icon={Trophy}
           tone="secondary"
         />
@@ -249,9 +252,9 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
           </Panel>
           <Panel title="Estadísticas">
             <dl className="space-y-2 text-sm">
-              <Row k="Victorias locales" v={s.homeWins} />
-              <Row k="Empates" v={s.draws} />
-              <Row k="Victorias visitantes" v={s.awayWins} />
+              <Row k="Victorias locales" v={local ? s.homeWins : "—"} />
+              <Row k="Empates" v={ok ? draws : "—"} />
+              <Row k="Victorias visitantes" v={local ? s.awayWins : "—"} />
               <Row
                 k="Mayor goleada"
                 v={
@@ -263,10 +266,14 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
             </dl>
           </Panel>
           <Panel title="Goleadores">
-            <LeaderList
-              rows={tournamentScorers(players, matches, league.events, t.id, 5)}
-              empty="Aún no hay goles en partidos finalizados."
-            />
+            {ok ? (
+              <LeaderList
+                rows={leaders(players, data.players, "goals", 5)}
+                empty="Aún no hay goles en partidos finalizados."
+              />
+            ) : (
+              <ServerNotice state={data} />
+            )}
           </Panel>
         </div>
 
@@ -355,7 +362,7 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
           <Panel
             title={`Partidos (${own.length})`}
             action={
-              t.status === "en-curso" && schedule ? (
+              local && t.status === "en-curso" && schedule ? (
                 <div className="flex flex-wrap justify-end gap-2">
                   {!hasInitialSchedule && (
                     <Button size="sm" className="font-bold" onClick={generate}>
@@ -383,9 +390,11 @@ export function TournamentProfile({ tournamentId }: { tournamentId: string }) {
           >
             {own.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground">
-                {t.status === "en-curso"
-                  ? "Genera el calendario o programa partidos manualmente."
-                  : "Activa el torneo para programar sus partidos."}
+                {!local
+                  ? "Los partidos aún no están disponibles."
+                  : t.status === "en-curso"
+                    ? "Genera el calendario o programa partidos manualmente."
+                    : "Activa el torneo para programar sus partidos."}
               </p>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">

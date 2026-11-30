@@ -7,17 +7,19 @@ import { StatCard } from "@/components/common/StatCard";
 import { TeamCrest } from "@/components/common/TeamCrest";
 import { Goal, Swords, Handshake, ThumbsDown } from "lucide-react";
 import { useLeague } from "@/features/league/store";
-import { rosterOf, statsByPlayer, statsOf, teamRecord } from "@/features/league/selectors";
+import { rosterOf, statsOf } from "@/features/league/selectors";
+import { ALL_SCOPE, isBusy, useStatsData } from "@/features/league/server-data";
+import { ServerNotice } from "@/components/common/ServerNotice";
 import { positionLabel } from "@/features/league/types";
 import { TeamStatusBadge } from "./TeamStatusBadge";
 import { formatLongDate } from "./TeamCard";
 import { TeamFormDialog } from "./TeamFormDialog";
 import { DeleteTeamDialog } from "./DeleteTeamDialog";
-import { useCan, useVisibleMatches } from "@/features/auth/useCan";
+import { useCan } from "@/features/auth/useCan";
 
 export function TeamProfile({ teamId }: { teamId: string }) {
-  const { getTeam, teams, players, events } = useLeague();
-  const matches = useVisibleMatches();
+  const { getTeam, players } = useLeague();
+  const data = useStatsData(ALL_SCOPE);
   const navigate = useNavigate();
   const canDo = useCan();
   const team = getTeam(teamId);
@@ -38,10 +40,13 @@ export function TeamProfile({ teamId }: { teamId: string }) {
       </div>
     );
 
-  const s = teamRecord(teams, matches, team.id);
+  const ok = !isBusy(data);
+  // El servidor omite a los equipos sin partidos finalizados.
+  const none = { pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, dg: 0, winRate: 0 };
+  const s = data.teams.find((r) => r.teamId === team.id) ?? none;
   const roster = rosterOf(players, team.id);
-  const stats = statsByPlayer(matches, events);
-  const dg = s.gf - s.gc;
+  const stats = data.players;
+  const dg = s.dg;
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -94,17 +99,18 @@ export function TeamProfile({ teamId }: { teamId: string }) {
         </div>
       </div>
 
+      {data.error && <ServerNotice state={data} />}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Partidos jugados" value={s.pj} icon={Swords} />
+        <StatCard label="Partidos jugados" value={ok ? s.pj : "—"} icon={Swords} />
         <StatCard
           label="Victorias"
-          value={s.g}
-          delta={`${s.pj ? Math.round((s.g / s.pj) * 100) : 0}% de efectividad`}
+          value={ok ? s.g : "—"}
+          {...(ok ? { delta: `${s.winRate}% de efectividad` } : {})}
           icon={Goal}
           tone="secondary"
         />
-        <StatCard label="Empates" value={s.e} icon={Handshake} />
-        <StatCard label="Derrotas" value={s.p} icon={ThumbsDown} tone="secondary" />
+        <StatCard label="Empates" value={ok ? s.e : "—"} icon={Handshake} />
+        <StatCard label="Derrotas" value={ok ? s.p : "—"} icon={ThumbsDown} tone="secondary" />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -130,15 +136,21 @@ export function TeamProfile({ teamId }: { teamId: string }) {
           <Panel title="Goles">
             <div className="grid grid-cols-3 text-center">
               <div>
-                <p className="font-display text-3xl font-extrabold text-primary">{s.gf}</p>
+                <p className="font-display text-3xl font-extrabold text-primary">
+                  {ok ? s.gf : "—"}
+                </p>
                 <p className="text-xs text-muted-foreground">A favor</p>
               </div>
               <div>
-                <p className="font-display text-3xl font-extrabold text-secondary">{s.gc}</p>
+                <p className="font-display text-3xl font-extrabold text-secondary">
+                  {ok ? s.gc : "—"}
+                </p>
                 <p className="text-xs text-muted-foreground">En contra</p>
               </div>
               <div>
-                <p className="font-display text-3xl font-extrabold">{dg > 0 ? `+${dg}` : dg}</p>
+                <p className="font-display text-3xl font-extrabold">
+                  {!ok ? "—" : dg > 0 ? `+${dg}` : dg}
+                </p>
                 <p className="text-xs text-muted-foreground">Diferencia</p>
               </div>
             </div>
@@ -169,7 +181,7 @@ export function TeamProfile({ teamId }: { teamId: string }) {
                   </div>
                   <span className="text-xs text-muted-foreground">
                     <span className="font-display text-base font-bold text-foreground">
-                      {statsOf(stats, p.id).goals}
+                      {ok ? statsOf(stats, p.id).goals : "—"}
                     </span>{" "}
                     goles
                   </span>

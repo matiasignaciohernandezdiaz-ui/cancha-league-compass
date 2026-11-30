@@ -14,7 +14,7 @@ import { StatCard } from "@/components/common/StatCard";
 import { TeamCrest } from "@/components/common/TeamCrest";
 import { useLeague } from "@/features/league/store";
 import { leaders, statsOf, type StatsScope } from "@/features/league/selectors";
-import { useStatsData } from "@/features/league/server-data";
+import { isBusy, useStatsData } from "@/features/league/server-data";
 import { ServerNotice } from "@/components/common/ServerNotice";
 import { useVisibleTournaments } from "@/features/auth/useCan";
 import { LeaderList } from "./LeaderList";
@@ -50,15 +50,27 @@ export function StatsPage() {
         a.p.lastName.localeCompare(b.p.lastName, "es"),
     );
 
-  return (
-    <div className="mx-auto max-w-7xl">
+  const header = (
+    <>
       <PageHeader
         eyebrow="Competición"
         title="Estadísticas"
         description="Rendimiento de equipos y jugadores calculado con los partidos finalizados."
       />
       <ScopeFilter value={scope} onChange={setScope} />
-      <ServerNotice state={data} />
+    </>
+  );
+  if (isBusy(data))
+    return (
+      <div className="mx-auto max-w-7xl">
+        {header}
+        <ServerNotice state={data} />
+      </div>
+    );
+
+  return (
+    <div className="mx-auto max-w-7xl">
+      {header}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard

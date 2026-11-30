@@ -16,7 +16,8 @@ export function PlayerCard({
 }: {
   player: Player;
   team: TeamRecord | undefined;
-  goals: number;
+  /** Sin valor mientras no se conoce. */
+  goals: number | undefined;
   /** La edad es un dato personal: se oculta según permisos. */
   showAge?: boolean;
   /** Si no se pasan, el botón no se muestra (permisos). */
@@ -55,7 +56,7 @@ export function PlayerCard({
             <Goal className="h-3 w-3" />
             Goles
           </p>
-          <p className="font-display text-lg font-bold">{goals}</p>
+          <p className="font-display text-lg font-bold">{goals ?? "—"}</p>
         </div>
         <div className="rounded-lg bg-surface/60 px-3 py-2">
           <p className="flex items-center gap-1 text-muted-foreground">

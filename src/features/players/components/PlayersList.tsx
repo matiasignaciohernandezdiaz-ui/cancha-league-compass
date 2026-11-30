@@ -12,12 +12,9 @@ import {
 } from "@/components/ui/select";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useLeague } from "@/features/league/store";
-import {
-  filterPlayers,
-  statsByPlayer,
-  statsOf,
-  type PlayerFilter,
-} from "@/features/league/selectors";
+import { filterPlayers, statsOf, type PlayerFilter } from "@/features/league/selectors";
+import { ALL_SCOPE, isBusy, useStatsData } from "@/features/league/server-data";
+import { ServerNotice } from "@/components/common/ServerNotice";
 import { options, playerStatus } from "@/features/league/labels";
 import { positionLabel, type Player, type Position } from "@/features/league/types";
 import { PlayerCard } from "./PlayerCard";
@@ -30,8 +27,8 @@ import { ageLabel } from "../age";
 const noFilter: PlayerFilter = { q: "", teamId: "todos", position: "todas", status: "todos" };
 
 export function PlayersList() {
-  const { players, teams, matches, events, getTeam } = useLeague();
-  const stats = useMemo(() => statsByPlayer(matches, events), [matches, events]);
+  const { players, teams, getTeam } = useLeague();
+  const statsData = useStatsData(ALL_SCOPE);
   const canDo = useCan();
   const creatableTeams = teams.filter((t) => canDo("player.create", { teamId: t.id }));
   const canEdit = (p: Player) => canDo("player.edit", { teamId: p.teamId });
@@ -153,6 +150,7 @@ export function PlayersList() {
         </div>
       </div>
 
+      {statsData.error && <ServerNotice state={statsData} />}
       {filtered.length === 0 ? (
         <div className="pitch-lines flex flex-col items-center rounded-2xl border border-dashed border-border bg-card py-16 text-center">
           <UserX className="h-12 w-12 text-muted-foreground" />
@@ -187,7 +185,7 @@ export function PlayersList() {
               key={p.id}
               player={p}
               team={getTeam(p.teamId)}
-              goals={statsOf(stats, p.id).goals}
+              goals={isBusy(statsData) ? undefined : statsOf(statsData.players, p.id).goals}
               showAge={showAge(p)}
               onEdit={canEdit(p) ? () => openEdit(p) : undefined}
               onDelete={canDelete(p) ? () => setDeleting(p) : undefined}

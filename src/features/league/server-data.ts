@@ -2,6 +2,7 @@
 // leen del backend, que aplica las reglas y la visibilidad según la sesión (no se recalculan aquí).
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { errorText } from "./remote-status";
 import { queryKeys } from "@/api/query-keys";
 import type { StatsQuery } from "@/api/contracts";
@@ -47,6 +48,14 @@ export interface ServerState {
   error: string | undefined;
   retry: () => void;
 }
+
+/** Sin datos utilizables todavía: no deben mostrarse ceros ni listas vacías. */
+export const isBusy = (s: ServerState) => s.loading || !!s.error;
+
+export const ALL_SCOPE: StatsScope = { tournamentId: "todos", seasonId: "todas" };
+
+/** En modo api los partidos aún no se leen del servidor. */
+export const useMatchesAvailable = () => useAuth().mode === "demo";
 
 const READY: ServerState = { loading: false, error: undefined, retry: () => {} };
 
@@ -100,29 +109,26 @@ export function useStandings(t: Tournament | undefined): StandingsData {
     queryFn: () => fetchStandings(api!.http, t!.id),
     enabled: !!api?.ready && !!t,
   });
-  return useMemo(() => {
-    if (!t) return { ...READY, rows: [], groups: [], knockout: [] };
-    if (!api) {
-      const knockout = matches
-        .filter((m) => m.tournamentId === t.id && m.stage === "eliminatoria")
-        .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-      return {
-        ...READY,
-        rows: standingsFor(t, matches),
-        groups: t.format === "grupos" ? groupStandings(t, matches) : [],
-        knockout,
-      };
-    }
-    const data = q.data;
-    const rows = data?.rows ?? [];
+  if (!t) return { ...READY, rows: [], groups: [], knockout: [] };
+  if (!api) {
+    const knockout = matches
+      .filter((m) => m.tournamentId === t.id && m.stage === "eliminatoria")
+      .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
     return {
-      ...stateOf([q]),
-      rows: t.format === "liga" ? rows.map(toStandingRow) : [],
-      groups: t.format === "grupos" ? toGroupRows(rows) : [],
-      knockout: (data?.rounds ?? []).flatMap((r) => r.matches.map(toMatch)),
+      ...READY,
+      rows: standingsFor(t, matches),
+      groups: t.format === "grupos" ? groupStandings(t, matches) : [],
+      knockout,
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, api?.viewer, matches, q.data, q.status, q.error]);
+  }
+  const data = q.data;
+  const rows = data?.rows ?? [];
+  return {
+    ...stateOf([q]),
+    rows: t.format === "liga" ? rows.map(toStandingRow) : [],
+    groups: t.format === "grupos" ? toGroupRows(rows) : [],
+    knockout: (data?.rounds ?? []).flatMap((r) => r.matches.map(toMatch)),
+  };
 }
 
 // ---------- Estadísticas ----------
@@ -196,17 +202,17 @@ export function useDashboardSummary() {
 
 // ---------- Disciplina ----------
 
-export function useSanctionRecords(scope: StatsScope) {
+export function useSanctionRecords(scope: StatsScope, playerId?: string) {
   const api = useApi();
   const { matches, events, sanctions, tournaments } = useLeague();
   const visibleIds = useVisibleTournaments().map((t) => t.id);
-  const query = toStatsQuery(scope);
+  const query = { ...toStatsQuery(scope), ...(playerId ? { playerId } : {}) };
   const q = useQuery({
     queryKey: queryKeys.sanctions.list(query, api?.viewer),
     queryFn: () => fetchAllSanctions(api!.http, query),
     enabled: !!api?.ready,
   });
-  const records = useMemo((): ServerSanction[] => {
+  const records = ((): ServerSanction[] => {
     if (api) return (q.data ?? []).map(toSanctionRecord);
     const visible = new Set(visibleIds);
     const inScope = (id: string) =>
@@ -215,10 +221,12 @@ export function useSanctionRecords(scope: StatsScope) {
         tournaments.find((t) => t.id === id)?.seasonId === scope.seasonId);
     const scoped = scopeMatches(matches, tournaments, scope);
     return [...autoSanctions(scoped, events), ...manualRecords(sanctions)].filter(
-      (s) => inScope(s.tournamentId) && visible.has(s.tournamentId),
+      (s) =>
+        inScope(s.tournamentId) &&
+        visible.has(s.tournamentId) &&
+        (!playerId || s.playerId === playerId),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, q.data, matches, events, sanctions, tournaments, scope, visibleIds.join()]);
+  })();
   return {
     ...(api ? stateOf([q]) : READY),
     records: [...records].sort((a, b) => b.date.localeCompare(a.date)),
@@ -228,16 +236,21 @@ export function useSanctionRecords(scope: StatsScope) {
 /** Multas visibles para la sesión: en api las filtra el servidor; en demo, los permisos locales. */
 export function useVisibleFines() {
   const api = useApi();
-  const { fines, players } = useLeague();
+  const { fines, players, currentUser } = useLeague();
   const canDo = useCan();
+  // Sin permiso el servidor responde 403 y lo audita: no se pide.
+  const allowed =
+    !!api?.signedIn &&
+    (canDo("fines.view") ||
+      (!!currentUser?.teamId && canDo("fines.view", { teamId: currentUser.teamId })));
   const q = useQuery({
     queryKey: queryKeys.fines.list(api?.viewer ?? "publico"),
     queryFn: () => fetchAllFines(api!.http),
-    enabled: !!api?.signedIn,
+    enabled: allowed,
   });
   if (api)
     return {
-      ...(api.signedIn ? stateOf([q]) : { ...READY, loading: !api.ready }),
+      ...(allowed ? stateOf([q]) : { ...READY, loading: !api.ready }),
       fines: (q.data ?? []) as Fine[],
     };
   const teamOf = (f: Fine) => f.teamId ?? players.find((p) => p.id === f.playerId)?.teamId;
@@ -265,12 +278,15 @@ export function useNotifications() {
   });
   const mark = useMutation({
     mutationFn: (ids: string[]) => postNotificationsRead(api!.http, ids),
-    onMutate: (ids) => {
+    onMutate: async (ids) => {
+      // Una lectura en curso no debe pisar el cambio inmediato.
+      await client.cancelQueries({ queryKey: key });
       const set = new Set(ids);
       client.setQueryData<NotificationItem[]>(key, (old) =>
         old?.map((n) => (set.has(n.id) ? { ...n, read: true } : n)),
       );
     },
+    onError: (e) => toast.error("No se pudieron marcar como leídas", { description: errorText(e) }),
     onSettled: () => client.invalidateQueries({ queryKey: key }),
   });
   const local = useMemo(

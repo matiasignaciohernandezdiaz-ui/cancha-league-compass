@@ -18,9 +18,17 @@ import { StatCard } from "@/components/common/StatCard";
 import { TeamCrest } from "@/components/common/TeamCrest";
 import { MatchRow } from "@/components/dashboard/MatchRow";
 import { useLeague } from "@/features/league/store";
-import { playerEvents, statsByPlayer, statsOf } from "@/features/league/selectors";
+import { playerEvents, statsOf } from "@/features/league/selectors";
 import { eventTypeLabel } from "@/features/league/match-rules";
-import { autoSanctions, manualRecords } from "@/features/league/discipline-rules";
+import {
+  ALL_SCOPE,
+  isBusy,
+  useMatchesAvailable,
+  useSanctionRecords,
+  useStatsData,
+  useVisibleFines,
+} from "@/features/league/server-data";
+import { ServerNotice } from "@/components/common/ServerNotice";
 import { FineList, SanctionList } from "@/features/discipline/DisciplineLists";
 import type { MatchEvent } from "@/features/league/types";
 
@@ -43,10 +51,14 @@ import { useCan, useVisibleMatches } from "@/features/auth/useCan";
 
 // Misma composición que el perfil de equipo (TeamProfile).
 export function PlayerProfile({ playerId }: { playerId: string }) {
-  const { players, events, sanctions, fines, getTeam } = useLeague();
+  const { players, events, getTeam } = useLeague();
   const matches = useVisibleMatches();
   const navigate = useNavigate();
   const canDo = useCan();
+  const statsData = useStatsData(ALL_SCOPE);
+  const sanctionData = useSanctionRecords(ALL_SCOPE, playerId);
+  const fineData = useVisibleFines();
+  const matchesAvailable = useMatchesAvailable();
   const player = players.find((p) => p.id === playerId);
   const [editOpen, setEditOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -67,7 +79,8 @@ export function PlayerProfile({ playerId }: { playerId: string }) {
 
   const team = getTeam(player.teamId);
   const showPersonal = canDo("personal.view", { teamId: player.teamId });
-  const s = statsOf(statsByPlayer(matches, events), player.id);
+  const ok = !isBusy(statsData);
+  const s = statsOf(statsData.players, player.id);
   const myEvents = playerEvents(events, player.id);
   const history = matches
     .filter((m) => m.homeSquad.includes(player.id) || m.awaySquad.includes(player.id))
@@ -135,20 +148,21 @@ export function PlayerProfile({ playerId }: { playerId: string }) {
         </div>
       </div>
 
+      {statsData.error && <ServerNotice state={statsData} />}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Partidos jugados" value={s.matches} icon={Swords} />
+        <StatCard label="Partidos jugados" value={ok ? s.matches : "—"} icon={Swords} />
         <StatCard
           label="Goles"
-          value={s.goals}
+          value={ok ? s.goals : "—"}
           {...(s.matches ? { delta: `${(s.goals / s.matches).toFixed(2)} por partido` } : {})}
           icon={Goal}
           tone="secondary"
         />
-        <StatCard label="Asistencias" value={s.assists} icon={Footprints} />
+        <StatCard label="Asistencias" value={ok ? s.assists : "—"} icon={Footprints} />
         <StatCard
           label="Tarjetas"
-          value={s.yellow + s.red}
-          delta={`${s.yellow} amarillas · ${s.red} rojas`}
+          value={ok ? s.yellow + s.red : "—"}
+          {...(ok ? { delta: `${s.yellow} amarillas · ${s.red} rojas` } : {})}
           icon={Flag}
           tone="secondary"
         />
@@ -186,34 +200,42 @@ export function PlayerProfile({ playerId }: { playerId: string }) {
           <Panel title="Disciplina">
             <div className="grid grid-cols-2 text-center">
               <div>
-                <p className="font-display text-3xl font-extrabold text-warning">{s.yellow}</p>
+                <p className="font-display text-3xl font-extrabold text-warning">
+                  {ok ? s.yellow : "—"}
+                </p>
                 <p className="text-xs text-muted-foreground">Amarillas</p>
               </div>
               <div>
-                <p className="font-display text-3xl font-extrabold text-destructive">{s.red}</p>
+                <p className="font-display text-3xl font-extrabold text-destructive">
+                  {ok ? s.red : "—"}
+                </p>
                 <p className="text-xs text-muted-foreground">Rojas</p>
               </div>
             </div>
             <div className="mt-4 space-y-4">
-              <SanctionList
-                records={[...autoSanctions(matches, events), ...manualRecords(sanctions)].filter(
-                  (x) => x.playerId === player.id,
-                )}
-                empty="Sin sanciones."
-              />
-              {canDo("fines.view", { teamId: player.teamId }) && (
-                <FineList
-                  fines={fines.filter((f) => f.playerId === player.id)}
-                  empty="Sin multas."
-                />
+              {isBusy(sanctionData) ? (
+                <ServerNotice state={sanctionData} />
+              ) : (
+                <SanctionList records={sanctionData.records} empty="Sin sanciones." />
               )}
+              {canDo("fines.view", { teamId: player.teamId }) &&
+                (isBusy(fineData) ? (
+                  <ServerNotice state={fineData} />
+                ) : (
+                  <FineList
+                    fines={fineData.fines.filter((f) => f.playerId === player.id)}
+                    empty="Sin multas."
+                  />
+                ))}
             </div>
           </Panel>
         </div>
         <Panel title="Historial" className="min-w-0 lg:col-span-2">
           {history.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
-              Aún no ha sido convocado a ningún partido.
+              {matchesAvailable
+                ? "Aún no ha sido convocado a ningún partido."
+                : "Los partidos aún no están disponibles."}
             </p>
           ) : (
             <div className="space-y-3">

@@ -9,7 +9,12 @@ import { TeamCrest } from "@/components/common/TeamCrest";
 import { useLeague } from "@/features/league/store";
 import { statsOf, type StatsScope } from "@/features/league/selectors";
 import { formatCLP, sanctionProgress, YELLOW_LIMIT } from "@/features/league/discipline-rules";
-import { useSanctionRecords, useStatsData, useVisibleFines } from "@/features/league/server-data";
+import {
+  isBusy,
+  useSanctionRecords,
+  useStatsData,
+  useVisibleFines,
+} from "@/features/league/server-data";
 import { useAuth } from "@/features/auth/auth-state";
 import { ServerNotice } from "@/components/common/ServerNotice";
 import { ScopeFilter } from "@/features/stats/ScopeFilter";
@@ -81,22 +86,28 @@ export function DisciplinePage() {
         }
       />
       <ScopeFilter value={scope} onChange={setScope} />
-      <ServerNotice state={statsData} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Amarillas" value={yellow} icon={Square} />
-        <StatCard label="Rojas" value={red} icon={Square} tone="secondary" />
+        <StatCard label="Amarillas" value={isBusy(statsData) ? "—" : yellow} icon={Square} />
+        <StatCard
+          label="Rojas"
+          value={isBusy(statsData) ? "—" : red}
+          icon={Square}
+          tone="secondary"
+        />
         <StatCard
           label="Sanciones por cumplir"
-          value={pendingSanctions.length}
-          delta={`${records.length} en total`}
+          value={isBusy(sanctionData) ? "—" : pendingSanctions.length}
+          {...(isBusy(sanctionData) ? {} : { delta: `${records.length} en total` })}
           icon={Ban}
         />
         {showFines && (
           <StatCard
             label="Multas pendientes"
-            value={pendingFines.length}
-            delta={formatCLP(pendingFines.reduce((n, f) => n + f.amount, 0))}
+            value={isBusy(fineData) ? "—" : pendingFines.length}
+            {...(isBusy(fineData)
+              ? {}
+              : { delta: formatCLP(pendingFines.reduce((n, f) => n + f.amount, 0)) })}
             icon={Receipt}
             tone="secondary"
           />
@@ -105,7 +116,9 @@ export function DisciplinePage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Panel title="Tarjetas por jugador" className="min-w-0 lg:col-span-2">
-          {carded.length === 0 ? (
+          {isBusy(statsData) ? (
+            <ServerNotice state={statsData} />
+          ) : carded.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
               No hay tarjetas en este alcance.
             </p>
@@ -154,7 +167,9 @@ export function DisciplinePage() {
           )}
         </Panel>
         <Panel title="Tarjetas por equipo">
-          {perf.length === 0 ? (
+          {isBusy(statsData) ? (
+            <ServerNotice state={statsData} />
+          ) : perf.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">Sin tarjetas.</p>
           ) : (
             <div className="space-y-2">
