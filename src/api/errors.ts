@@ -41,6 +41,7 @@ export const statusMessage: Record<number, string> = {
   403: "No tienes permiso para realizar esta acción.",
   404: "El elemento ya no existe.",
   409: "El elemento fue modificado por otra persona. Recarga e intenta de nuevo.",
+  413: "El contenido enviado es demasiado grande. Usa una imagen más liviana.",
   422: "La operación no cumple las reglas de la liga.",
   429: "Demasiadas solicitudes. Espera un momento.",
   500: "Error del servidor. Intenta más tarde.",

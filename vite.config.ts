@@ -17,5 +17,11 @@ export default defineConfig({
     server: { entry: "server" },
   },
   // /api/v1 → backend local (mismo origen para las cookies de sesión). Solo afecta a `vite dev`.
-  vite: { server: { proxy: devProxy(process.env) } },
+  // Con el backend local conectado solo se escucha en este equipo: el proxy no debe exponer la API en la red.
+  vite: {
+    server: {
+      proxy: devProxy(process.env),
+      ...(process.env["CANCHAPRO_API_PROXY"] ? { host: "localhost" } : {}),
+    },
+  },
 });
