@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createSession, CSRF_COOKIE } from "@/api/session";
 import { statusMessage } from "@/api/errors";
@@ -11,6 +11,7 @@ import { dashboardSummary } from "./selectors";
 import {
   useDashboardSummary,
   useNotifications,
+  useReferees,
   useSanctionRecords,
   useStandings,
   useStatsData,
@@ -21,6 +22,7 @@ import { createHttpClient } from "@/api/http";
 import { fetchAllFines, markNotificationsRead, toGroupRows, toMatch } from "@/api/derived-reads";
 import { StatsPage } from "@/features/stats/StatsPage";
 import { DisciplinePage } from "@/features/discipline/DisciplinePage";
+import { MatchFormDialog } from "@/features/matches/components/MatchFormDialog";
 import { TeamProfile } from "@/features/teams/components/TeamProfile";
 import { PlayerProfile } from "@/features/players/components/PlayerProfile";
 import { useRemoteStatus } from "./remote-status";
@@ -121,7 +123,8 @@ function backend(
     if (url === "/auth/me") return json(200, me);
     if (opts.fail && url.startsWith(opts.fail))
       return json(503, { title: "detalle interno", status: 503 });
-    if (opts.empty && url.startsWith("/stats/")) return json(200, []);
+    if (opts.empty && (url.startsWith("/stats/") || url === "/users/referees"))
+      return json(200, []);
     if (url === "/teams") return json(200, TEAMS);
     if (/^\/(teams|seasons|tournaments)(\?|$)/.test(url)) return json(200, []);
     if (url.startsWith("/matches"))
@@ -171,6 +174,7 @@ function backend(
         pageSize: 100,
         total: 1,
       });
+    if (url === "/users/referees") return json(200, [{ id: "r1", name: "Rita Árbitra" }]);
     if (url.startsWith("/fines"))
       return staff
         ? json(200, {
@@ -374,7 +378,13 @@ describe("modo demo sin cambios", () => {
 
 function renderScreen(api: ReturnType<typeof backend>, screenNode: ReactNode) {
   // Como en la aplicación: la página se muestra cuando los datos base ya están en el store.
-  const Gate = () => (useRemoteStatus().status === "ready" ? screenNode : null);
+  const Gate = () => {
+    const auth = useAuth();
+    const remote = useRemoteStatus();
+    return auth.mode === "api" && auth.status === "ready" && remote.status === "ready"
+      ? screenNode
+      : null;
+  };
   return render(
     createElement(QueryClientProvider, {
       client: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
@@ -465,6 +475,68 @@ describe("permisos por rol", () => {
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(JSON.stringify(toastError.mock.calls)).not.toContain("detalle interno");
     await waitFor(() => expect(result.current.value.items.every((n) => !n.read)).toBe(true));
+  });
+});
+
+describe("árbitros", () => {
+  it.each([
+    ["admin", ["admin"], 1],
+    ["organizador", ["organizador"], 1],
+    ["delegado", ["delegado"], 0],
+    ["árbitro", ["arbitro"], 0],
+  ])("%s: la lista solo se pide con permiso de programar", async (_, roles, n) => {
+    const api = backend({ signedIn: true, user: { roles } });
+    const { result } = renderApi(api, () => useReferees());
+    await waitFor(() =>
+      expect(result.current.auth).toMatchObject({ status: "ready", user: { id: "u1" } }),
+    );
+    await waitFor(() => expect(result.current.value.referees).toHaveLength(n));
+    expect(gets(api, "/users/referees")).toHaveLength(n);
+    expect(result.current.value.nameOf("r1")).toBe(n ? "Rita Árbitra" : "asignado");
+    expect(result.current.value.nameOf("u1")).toBe("Org");
+    expect(result.current.value.nameOf(undefined)).toBeUndefined();
+  });
+
+  it("el visitante no pide la lista", async () => {
+    const api = backend();
+    const { result } = renderApi(api, () => useReferees());
+    await waitFor(() => expect(result.current.auth).toMatchObject({ status: "ready" }));
+    expect(gets(api, "/users/referees")).toHaveLength(0);
+    expect(result.current.value.error).toBeUndefined();
+  });
+
+  it("el formulario ofrece los árbitros del servidor y guarda el elegido", async () => {
+    const api = backend({ signedIn: true, user: { roles: ["admin"] } });
+    renderScreen(api, createElement(MatchFormDialog, { open: true, onOpenChange: () => {} }));
+    const select = await screen.findByLabelText("Árbitro / planillero", {}, { timeout: 4000 });
+    await waitFor(() => expect(gets(api, "/users/referees")).toHaveLength(1));
+    // jsdom no abre el desplegable de Radix: se usa su <select> nativo equivalente.
+    const native = select.parentElement!.querySelector("select")!;
+    await waitFor(() => expect(native).toHaveTextContent("Rita Árbitra"));
+    fireEvent.change(native, { target: { value: "r1" } });
+    expect(select).toHaveTextContent("Rita Árbitra");
+    fireEvent.submit(select.closest("form")!);
+    await waitFor(() =>
+      expect(
+        api.calls.find((c) => c.method === "POST" && c.url === "/matches")?.body,
+      ).toMatchObject({ refereeId: "r1" }),
+    );
+  });
+
+  it("si la lista falla se informa y se puede reintentar; vacía lo explica", async () => {
+    const failing = backend({ signedIn: true, fail: "/users/referees" });
+    const { unmount } = renderScreen(
+      failing,
+      createElement(MatchFormDialog, { open: true, onOpenChange: () => {} }),
+    );
+    expect(await screen.findByText("Reintentar", {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByText("No hay árbitros activos registrados.")).toBeNull();
+    unmount();
+    const empty = backend({ signedIn: true, empty: true });
+    renderScreen(empty, createElement(MatchFormDialog, { open: true, onOpenChange: () => {} }));
+    expect(
+      await screen.findByText("No hay árbitros activos registrados.", {}, { timeout: 4000 }),
+    ).toBeInTheDocument();
   });
 });
 

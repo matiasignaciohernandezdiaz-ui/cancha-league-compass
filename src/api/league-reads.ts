@@ -7,6 +7,7 @@ import type {
   PagedResult,
   PlayerDto,
   PlayerQuery,
+  RefereeDto,
   SeasonDto,
   TeamDto,
   TeamQuery,
@@ -28,6 +29,10 @@ export const fetchSeasons = (http: HttpClient) => http.request<SeasonDto[]>("GET
 
 export const fetchTournaments = (http: HttpClient, q: TournamentQuery = {}) =>
   http.request<TournamentDto[]>("GET", "/tournaments", { query: query(q) });
+
+/** Árbitros activos (solo con match.schedule: sin permiso el servidor responde 403 y lo audita). */
+export const fetchReferees = (http: HttpClient) =>
+  http.request<RefereeDto[]>("GET", "/users/referees");
 
 export const fetchPlayersPage = (http: HttpClient, q: PlayerQuery = {}) =>
   http.request<PagedResult<PlayerDto>>("GET", "/players", { query: query(q) });

@@ -23,6 +23,7 @@ import {
   toTeamPerformance,
   type ServerSanction,
 } from "@/api/derived-reads";
+import { fetchReferees } from "@/api/league-reads";
 import { fetchMatchEvents } from "@/api/league-writes";
 import { useAuth } from "@/features/auth/auth-state";
 import { useCan, useVisibleMatches, useVisibleTournaments } from "@/features/auth/useCan";
@@ -269,6 +270,27 @@ export function useMatchEvents(matchId: string) {
   return api
     ? { ...stateOf([q]), events: q.data ?? [] }
     : { ...READY, events: events.filter((e) => e.matchId === matchId) };
+}
+
+/** Árbitros asignables y nombre del asignado (el servidor solo da la lista a quien programa). */
+export function useReferees() {
+  const api = useApi();
+  const { users, referees, currentUser } = useLeague();
+  const allowed = useCan()("match.schedule");
+  const q = useQuery({
+    queryKey: queryKeys.users.referees(api?.viewer ?? "publico"),
+    queryFn: () => fetchReferees(api!.http),
+    enabled: !!api?.signedIn && allowed,
+  });
+  const list = api ? (q.data ?? []) : referees;
+  const known = api ? [...list, ...(currentUser ? [currentUser] : [])] : users;
+  return {
+    ...(api && (allowed || !api.ready) ? stateOf([q]) : READY),
+    referees: list,
+    /** Sin acceso a la lista se sabe que hay árbitro, pero no su nombre. */
+    nameOf: (id: string | undefined) =>
+      id ? (known.find((u) => u.id === id)?.name ?? "asignado") : undefined,
+  };
 }
 
 // ---------- Notificaciones ----------

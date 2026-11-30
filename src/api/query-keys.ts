@@ -48,5 +48,8 @@ export const queryKeys = {
   },
   // Multas: privadas; cada sesión ve las suyas.
   fines: { all: ["fines"] as const, list: (viewer: string) => ["fines", "list", viewer] as const },
-  users: { all: ["users"] as const, referees: ["users", "referees"] as const },
+  users: {
+    all: ["users"] as const,
+    referees: (viewer: string) => ["users", "referees", viewer] as const,
+  },
 } as const;

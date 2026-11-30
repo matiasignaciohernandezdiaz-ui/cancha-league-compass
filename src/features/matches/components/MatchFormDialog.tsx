@@ -20,6 +20,8 @@ import {
 import { FormField } from "@/components/common/FormField";
 import { useActions } from "@/features/league/actions";
 import { useLeague, type MatchInput } from "@/features/league/store";
+import { useReferees } from "@/features/league/server-data";
+import { ServerNotice } from "@/components/common/ServerNotice";
 import { groupName } from "@/features/league/match-rules";
 import type { Errors, Match, MatchStage, Tournament } from "@/features/league/types";
 import { withoutError } from "@/features/league/validation";
@@ -53,7 +55,9 @@ export function MatchFormDialog({
   match?: Match | undefined;
   defaultTournamentId?: string | undefined;
 }) {
-  const { tournaments, getTeam, referees } = useLeague();
+  const { tournaments, getTeam } = useLeague();
+  const refereeData = useReferees();
+  const { referees } = refereeData;
   const { saveMatch } = useActions();
   const running = tournaments.filter(
     (t) => t.status === "en-curso" || t.id === match?.tournamentId,
@@ -281,6 +285,11 @@ export function MatchFormDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NONE}>Sin asignar</SelectItem>
+                {form.refereeId && !referees.some((u) => u.id === form.refereeId) && (
+                  <SelectItem value={form.refereeId}>
+                    Árbitro {refereeData.nameOf(form.refereeId)}
+                  </SelectItem>
+                )}
                 {referees.map((u) => (
                   <SelectItem key={u.id} value={u.id}>
                     {u.name}
@@ -288,6 +297,12 @@ export function MatchFormDialog({
                 ))}
               </SelectContent>
             </Select>
+            {refereeData.error && <ServerNotice state={refereeData} />}
+            {!refereeData.error && !refereeData.loading && referees.length === 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                No hay árbitros activos registrados.
+              </p>
+            )}
           </FormField>
 
           <DialogFooter className="gap-2">

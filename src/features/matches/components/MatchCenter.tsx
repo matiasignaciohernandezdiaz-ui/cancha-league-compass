@@ -22,6 +22,7 @@ import { TeamCrest } from "@/components/common/TeamCrest";
 import { FormField } from "@/components/common/FormField";
 import { useActions } from "@/features/league/actions";
 import { useLeague, useLookups } from "@/features/league/store";
+import { useReferees } from "@/features/league/server-data";
 import { fmtDate } from "@/features/league/labels";
 import {
   eventsOpen,
@@ -46,7 +47,8 @@ const doneLabel: Record<MatchStatus, string> = {
 
 /** Centro de gestión del partido (misma composición que los perfiles existentes). */
 export function MatchCenter({ matchId }: { matchId: string }) {
-  const { matches, users, getMatch, getTeam } = useLeague();
+  const { matches, getMatch, getTeam } = useLeague();
+  const { nameOf } = useReferees();
   const { setMatchStatus, setMatchNotes, setPenalties } = useActions();
   const { tournament } = useLookups();
   const navigate = useNavigate();
@@ -86,7 +88,7 @@ export function MatchCenter({ matchId }: { matchId: string }) {
   const reschedulable = m.status === "programado" || m.status === "suspendido";
   const operate = canDo("match.operate", { match: m });
   const schedule = canDo("match.schedule");
-  const referee = users.find((u) => u.id === m.refereeId);
+  const referee = nameOf(m.refereeId);
   const showPenalties =
     operate &&
     m.stage === "eliminatoria" &&
@@ -213,7 +215,7 @@ export function MatchCenter({ matchId }: { matchId: string }) {
             </span>
             <span className="flex items-center gap-1.5">
               <UserCheck className="h-4 w-4" />
-              {referee ? `Árbitro: ${referee.name}` : "Árbitro sin asignar"}
+              {referee ? `Árbitro: ${referee}` : "Árbitro sin asignar"}
             </span>
           </div>
         </div>
