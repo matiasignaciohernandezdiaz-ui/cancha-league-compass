@@ -1,0 +1,20 @@
+<Project>
+  <!-- Configuración común de todos los proyectos de la solución. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- Seguridad de la cadena de suministro (OWASP A03:2025 / A08): -->
+    <!-- auditoría de paquetes vulnerables (directos y transitivos) en cada restauración; con
+         TreatWarningsAsErrors, una vulnerabilidad conocida detiene la compilación. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <!-- Archivos de bloqueo: versiones exactas y hash de cada paquete restaurado. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+</Project>

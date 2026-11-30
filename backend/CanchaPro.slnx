@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CanchaPro.Api/CanchaPro.Api.csproj" />
+    <Project Path="src/CanchaPro.Application/CanchaPro.Application.csproj" />
+    <Project Path="src/CanchaPro.Domain/CanchaPro.Domain.csproj" />
+    <Project Path="src/CanchaPro.Infrastructure/CanchaPro.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CanchaPro.Tests/CanchaPro.Tests.csproj" />
+  </Folder>
+</Solution>

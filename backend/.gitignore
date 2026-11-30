@@ -1,0 +1,23 @@
+# Compilación
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+TestResults/
+
+# Configuración local y secretos: NUNCA versionar cadenas de conexión reales ni claves
+appsettings.Local.json
+appsettings.*.Local.json
+*.secrets.json
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+
+# Salidas temporales
+*.log
+*.sql.tmp

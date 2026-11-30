@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\CanchaPro.Application\CanchaPro.Application.csproj" />
+    <ProjectReference Include="..\CanchaPro.Infrastructure\CanchaPro.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <!-- UserSecretsId: la clave JWT y la cadena de conexión se guardan fuera del repositorio en desarrollo. -->
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>canchapro-api-dev</UserSecretsId>
+  </PropertyGroup>
+
+</Project>

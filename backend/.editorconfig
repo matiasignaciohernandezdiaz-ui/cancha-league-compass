@@ -1,0 +1,15 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+
+[*.{json,csproj,props,slnx,yml,yaml,md}]
+indent_size = 2
+
+# Migraciones generadas por 'dotnet ef': se tratan como código generado (sin reglas de estilo).
+[**/Migrations/*.cs]
+generated_code = true
