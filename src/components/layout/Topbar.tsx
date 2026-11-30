@@ -47,7 +47,7 @@ export function Topbar() {
             <Pill tone="warning">Modo demostración</Pill>
           </span>
         )}
-        <NotificationsMenu />
+        {demo && <NotificationsMenu />}
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-xl bg-card py-1.5 pl-1.5 pr-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Avatar className="h-7 w-7">
@@ -64,7 +64,7 @@ export function Topbar() {
           <DropdownMenuContent align="end" className="w-48">
             <DropdownMenuLabel>Mi cuenta</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {currentUser && (
+            {demo && currentUser && (
               <>
                 <DropdownMenuItem asChild>
                   <Link to="/perfil">Perfil de usuario</Link>

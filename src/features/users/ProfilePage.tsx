@@ -15,6 +15,7 @@ import { Panel } from "@/components/common/Panel";
 import { FormField } from "@/components/common/FormField";
 import { AccessDenied } from "@/components/common/AccessDenied";
 import { useLeague } from "@/features/league/store";
+import { useAuth } from "@/features/auth/auth-state";
 import { useVisibleTournaments } from "@/features/auth/useCan";
 import { RolePills, UserAvatar, UserStatusPill } from "./UserBits";
 
@@ -22,6 +23,7 @@ const NONE = "__none__";
 
 /** Perfil propio: nombre visible, foto y preferencias. Roles, estado, equipo y correo los gestiona un administrador. */
 export function ProfilePage() {
+  const demo = useAuth().mode === "demo";
   const { currentUser, actor, getTeam, updateProfile } = useLeague();
   const tournaments = useVisibleTournaments();
   const [name, setName] = useState("");
@@ -35,6 +37,7 @@ export function ProfilePage() {
     setError(undefined);
   }, [currentUser]);
 
+  if (!demo) return <AccessDenied message="La edición del perfil no está disponible." />;
   if (!currentUser)
     return <AccessDenied message="Ingresa con un usuario para ver tu perfil." showLogin />;
 

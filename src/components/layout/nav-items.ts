@@ -27,6 +27,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Permiso necesario para mostrar el ítem (solo experiencia de uso). */
   permission?: Action;
+  /** Módulo sin escrituras reales todavía: solo se ofrece en modo demo. */
+  demoOnly?: boolean;
 }
 
 export const navGroups: { label: string; items: NavItem[] }[] = [
@@ -45,11 +47,19 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
     items: [
       { title: "Clasificación", to: "/clasificacion", icon: ListOrdered },
       { title: "Estadísticas", to: "/estadisticas", icon: BarChart3 },
-      { title: "Disciplina", to: "/disciplina", icon: ShieldAlert },
+      { title: "Disciplina", to: "/disciplina", icon: ShieldAlert, demoOnly: true },
     ],
   },
   {
     label: "Administración",
-    items: [{ title: "Usuarios", to: "/usuarios", icon: UserCog, permission: "users.manage" }],
+    items: [
+      {
+        title: "Usuarios",
+        to: "/usuarios",
+        icon: UserCog,
+        permission: "users.manage",
+        demoOnly: true,
+      },
+    ],
   },
 ];

@@ -17,6 +17,7 @@ import { useLeague } from "@/features/league/store";
 import { allRoles, roleLabel, rolesOf } from "@/features/league/permissions";
 import { norm } from "@/features/league/validation";
 import type { Role, User } from "@/features/league/types";
+import { useAuth } from "@/features/auth/auth-state";
 import { useCan } from "@/features/auth/useCan";
 import { RolePills, UserAvatar, UserStatusPill } from "./UserBits";
 import { UserFormDialog } from "./UserFormDialog";
@@ -24,6 +25,7 @@ import { UserFormDialog } from "./UserFormDialog";
 /** Administración de usuarios (solo administradores). Los usuarios se desactivan, no se eliminan. */
 export function UsersPage() {
   const { users, userRoles, getTeam, currentUser, setUserActive } = useLeague();
+  const demo = useAuth().mode === "demo";
   const canDo = useCan();
   const [q, setQ] = useState("");
   const [role, setRole] = useState<Role | "todos">("todos");
@@ -44,6 +46,7 @@ export function UsersPage() {
       .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, "es"));
   }, [users, userRoles, q, role, status]);
 
+  if (!demo) return <AccessDenied message="La administración de usuarios no está disponible." />;
   if (!canDo("users.manage"))
     return <AccessDenied message="Solo los administradores gestionan usuarios." showLogin />;
 

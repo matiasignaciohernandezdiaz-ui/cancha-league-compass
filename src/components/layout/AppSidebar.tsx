@@ -15,6 +15,7 @@ import {
 import { useLeague } from "@/features/league/store";
 import { currentRound, mainTournament, totalRounds } from "@/features/league/selectors";
 import { useCan } from "@/features/auth/useCan";
+import { useAuth } from "@/features/auth/auth-state";
 import { navGroups } from "./nav-items";
 import { Logo } from "./Logo";
 
@@ -24,6 +25,7 @@ export function AppSidebar() {
   const main = mainTournament(tournaments);
   const round = main ? currentRound(main, matches) : undefined;
   const canDo = useCan();
+  const demo = useAuth().mode === "demo";
   const collapsed = state === "collapsed";
   const path = useRouterState({ select: (r) => r.location.pathname });
 
@@ -36,7 +38,9 @@ export function AppSidebar() {
         {navGroups
           .map((g) => ({
             ...g,
-            items: g.items.filter((i) => !i.permission || canDo(i.permission)),
+            items: g.items.filter(
+              (i) => (demo || !i.demoOnly) && (!i.permission || canDo(i.permission)),
+            ),
           }))
           .filter((g) => g.items.length > 0)
           .map((g) => (
