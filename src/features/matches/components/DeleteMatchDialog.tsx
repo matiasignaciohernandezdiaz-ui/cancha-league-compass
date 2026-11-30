@@ -2,6 +2,8 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useLeague } from "@/features/league/store";
 import { useActions } from "@/features/league/actions";
+import { useAuth } from "@/features/auth/auth-state";
+import { startedStatuses } from "@/features/league/match-rules";
 import type { Match } from "@/features/league/types";
 
 export function DeleteMatchDialog({
@@ -15,6 +17,8 @@ export function DeleteMatchDialog({
 }) {
   const { events, getTeam } = useLeague();
   const { deleteMatch } = useActions();
+  const api = useAuth().mode === "api";
+  const blocked = api && !!match && startedStatuses.includes(match.status);
   const n = match ? events.filter((e) => e.matchId === match.id).length : 0;
   const finished = match?.status === "finalizado";
   const title = match
@@ -25,9 +29,11 @@ export function DeleteMatchDialog({
       open={!!match}
       onOpenChange={onOpenChange}
       title={title}
-      confirmLabel={finished ? "Eliminar de todas formas" : "Eliminar partido"}
+      confirmLabel={!api && finished ? "Eliminar de todas formas" : "Eliminar partido"}
       warning={
-        finished || n > 0 ? (
+        blocked ? (
+          <p>El partido ya se inició: el servidor conserva su historial y no permite eliminarlo.</p>
+        ) : !api && (finished || n > 0) ? (
           <>
             <p className="font-semibold text-warning">Este partido tiene registros</p>
             <p className="mt-1">

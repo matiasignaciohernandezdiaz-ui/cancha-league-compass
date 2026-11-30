@@ -22,11 +22,14 @@ import { createHttpClient } from "@/api/http";
 import { fetchAllFines, markNotificationsRead, toGroupRows, toMatch } from "@/api/derived-reads";
 import { StatsPage } from "@/features/stats/StatsPage";
 import { DisciplinePage } from "@/features/discipline/DisciplinePage";
+import { DeleteMatchDialog } from "@/features/matches/components/DeleteMatchDialog";
+import { DeleteTeamDialog } from "@/features/teams/components/DeleteTeamDialog";
+import { DeleteTournamentDialog } from "@/features/tournaments/components/DeleteTournamentDialog";
 import { MatchFormDialog } from "@/features/matches/components/MatchFormDialog";
 import { TeamProfile } from "@/features/teams/components/TeamProfile";
 import { PlayerProfile } from "@/features/players/components/PlayerProfile";
 import { useRemoteStatus } from "./remote-status";
-import type { Tournament } from "./types";
+import type { Match, TeamRecord, Tournament } from "./types";
 
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
@@ -102,6 +105,8 @@ function backend(
     user?: object;
     fail?: string;
     empty?: boolean;
+    matches?: object[];
+    tournaments?: object[];
   } = {},
 ) {
   const me = { ...org, ...opts.user };
@@ -125,8 +130,32 @@ function backend(
       return json(503, { title: "detalle interno", status: 503 });
     if (opts.empty && (url.startsWith("/stats/") || url === "/users/referees"))
       return json(200, []);
+    if (url === "/tournaments" && opts.tournaments) return json(200, opts.tournaments);
     if (url === "/teams") return json(200, TEAMS);
     if (/^\/(teams|seasons|tournaments)(\?|$)/.test(url)) return json(200, []);
+    const events = /^\/matches\/(.+)\/events$/.exec(url);
+    if (events)
+      return json(200, [
+        {
+          id: `e-${events[1]}`,
+          matchId: events[1],
+          type: "gol",
+          minute: 12,
+          teamId: "a",
+          playerId: "p1",
+        },
+        {
+          id: `o-${events[1]}`,
+          matchId: events[1],
+          type: "roja",
+          minute: 80,
+          teamId: "b",
+          playerId: "otro",
+        },
+      ]);
+    if (method === "GET" && url.startsWith("/matches") && opts.matches)
+      return json(200, { items: opts.matches, page: 1, pageSize: 100, total: opts.matches.length });
+    if (method === "DELETE") return json(409, { title: "Tiene historial deportivo.", status: 409 });
     if (url.startsWith("/matches"))
       return json(200, { items: [], page: 1, pageSize: 100, total: 0 });
     if (url.startsWith("/players"))
@@ -578,4 +607,94 @@ describe("pantallas en modo api", () => {
     renderScreen(backend(), createElement(PlayerProfile, { playerId: "p1" }));
     expect(await screen.findByText("1.50 por partido")).toBeInTheDocument();
   });
+});
+
+describe("historial y eliminación en modo api", () => {
+  const played = (id: string, status: string, squad = ["p1"]) =>
+    ({
+      id,
+      tournamentId: "t1",
+      stage: "liga",
+      round: 1,
+      homeId: "a",
+      awayId: "b",
+      date: "2026-03-01",
+      time: "16:00",
+      venue: "",
+      status,
+      homeGoals: 1,
+      awayGoals: 0,
+      homeSquad: squad,
+      awaySquad: [],
+    }) as unknown as Match;
+  const admin = { signedIn: true, user: { roles: ["admin"] }, tournaments: [LIGA] };
+  const noop = () => {};
+
+  it("el perfil muestra solo los eventos del jugador y solo pide los de partidos jugados", async () => {
+    const api = backend({
+      ...admin,
+      matches: [
+        played("m1", "finalizado"),
+        played("m2", "programado"),
+        played("m3", "finalizado", []),
+      ],
+    });
+    renderScreen(api, createElement(PlayerProfile, { playerId: "p1" }));
+    expect(await screen.findByText("12' Gol", {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByText(/80'/)).toBeNull();
+    const asked = api.calls.filter((c) => c.url.endsWith("/events")).map((c) => c.url);
+    expect(asked).toEqual(["/matches/m1/events"]);
+  });
+
+  it("si los eventos fallan se informa y el partido sigue visible", async () => {
+    const api = backend({
+      ...admin,
+      matches: [played("m1", "finalizado")],
+      fail: "/matches/m1/events",
+    });
+    renderScreen(api, createElement(PlayerProfile, { playerId: "p1" }));
+    expect(await screen.findByText("Reintentar", {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByText("Historial")).toBeInTheDocument();
+    expect(screen.queryByText("Aún no ha sido convocado a ningún partido.")).toBeNull();
+  });
+
+  it.each([
+    ["equipo", "finalizado", /no permite\s+eliminarlo/],
+    ["torneo", "suspendido", /no permite\s+eliminarlo/],
+    ["partido", "en-vivo", /no permite\s+eliminarlo/],
+    ["equipo", "programado", /Solo se elimina si no tiene historial/],
+    ["torneo", "programado", /Solo se elimina si no tiene historial/],
+  ])(
+    "%s con partido %s: el aviso no promete lo que el servidor impide",
+    async (kind, status, text) => {
+      toastError.mockReset();
+      const m = played("m1", status);
+      const onDeleted = vi.fn();
+      const dialog =
+        kind === "equipo"
+          ? createElement(DeleteTeamDialog, {
+              team: TEAMS[0] as TeamRecord,
+              onOpenChange: noop,
+              onDeleted,
+            })
+          : kind === "torneo"
+            ? createElement(DeleteTournamentDialog, {
+                tournament: { ...LIGA, teamIds: ["a"] },
+                onOpenChange: noop,
+                onDeleted,
+              })
+            : createElement(DeleteMatchDialog, { match: m, onOpenChange: noop, onDeleted });
+      renderScreen(backend({ ...admin, matches: [m] }), dialog);
+      expect(await screen.findByText(text, {}, { timeout: 4000 })).toBeInTheDocument();
+      expect(screen.queryByText("Eliminar de todas formas")).toBeNull();
+      // El 409 muestra el motivo del servidor y no se anuncia como eliminado.
+      fireEvent.click(screen.getByRole("button", { name: `Eliminar ${kind}` }));
+      await waitFor(() =>
+        expect(toastError).toHaveBeenCalledWith("No se pudo eliminar", {
+          description: "Tiene historial deportivo.",
+        }),
+      );
+      expect(onDeleted).not.toHaveBeenCalled();
+    },
+  );
 });

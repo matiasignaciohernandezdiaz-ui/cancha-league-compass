@@ -14,6 +14,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { useLeague } from "@/features/league/store";
 import { useActions } from "@/features/league/actions";
 import { teamAssociations } from "@/features/league/selectors";
+import { useAuth } from "@/features/auth/auth-state";
+import { historyStatuses } from "@/features/league/match-rules";
 import type { TeamRecord } from "../types";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -30,6 +32,12 @@ export function DeleteTeamDialog({
   const league = useLeague();
   const { deleteTeam } = useActions();
   const assoc = team ? teamAssociations(league, team.id) : null;
+  const api = useAuth().mode === "api";
+  const played =
+    api &&
+    league.matches.some(
+      (m) => (m.homeId === team?.id || m.awayId === team?.id) && historyStatuses.includes(m.status),
+    );
   const linked =
     !!assoc && (assoc.players > 0 || assoc.matches > 0 || assoc.tournaments.length > 0);
   const removed = assoc
@@ -53,11 +61,21 @@ export function DeleteTeamDialog({
             <div>
               <p className="font-semibold text-warning">Este equipo tiene registros asociados</p>
               <p className="mt-1 text-muted-foreground">
-                {removed.length > 0 && (
-                  <>Al eliminarlo también se borrarán {removed.join(" y ")}. </>
-                )}
-                {assoc.tournaments.length > 0 && (
-                  <>Se retirará de los torneos: {assoc.tournaments.join(", ")}.</>
+                {played ? (
+                  <>
+                    Tiene partidos jugados: el servidor conserva su historial y no permite
+                    eliminarlo. Cámbiale el estado a inactivo.
+                  </>
+                ) : (
+                  <>
+                    {api && <>Solo se elimina si no tiene historial deportivo. </>}
+                    {removed.length > 0 && (
+                      <>Al eliminarlo también se borrarán {removed.join(" y ")}. </>
+                    )}
+                    {assoc.tournaments.length > 0 && (
+                      <>Se retirará de los torneos: {assoc.tournaments.join(", ")}.</>
+                    )}
+                  </>
                 )}
               </p>
             </div>
@@ -78,7 +96,7 @@ export function DeleteTeamDialog({
               onDeleted?.();
             }}
           >
-            {linked ? "Eliminar de todas formas" : "Eliminar equipo"}
+            {linked && !api ? "Eliminar de todas formas" : "Eliminar equipo"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

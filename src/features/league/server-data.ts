@@ -1,7 +1,13 @@
 // Datos calculados con doble fuente: en modo demo se derivan localmente del store; en modo api se
 // leen del backend, que aplica las reglas y la visibilidad según la sesión (no se recalculan aquí).
 import { useMemo } from "react";
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 import { errorText } from "./remote-status";
 import { queryKeys } from "@/api/query-keys";
@@ -270,6 +276,22 @@ export function useMatchEvents(matchId: string) {
   return api
     ? { ...stateOf([q]), events: q.data ?? [] }
     : { ...READY, events: events.filter((e) => e.matchId === matchId) };
+}
+
+/** Eventos de varios partidos en una sola lista (en api, una lectura por partido). */
+export function useEventsOf(matchIds: string[]) {
+  const api = useApi();
+  const { events } = useLeague();
+  const queries = useQueries({
+    queries: (api ? matchIds : []).map((id) => ({
+      queryKey: queryKeys.matches.events(id, api?.viewer),
+      queryFn: () => fetchMatchEvents(api!.http, id),
+      enabled: !!api?.ready,
+    })),
+  });
+  return api
+    ? { ...stateOf(queries), events: queries.flatMap((q) => q.data ?? []) }
+    : { ...READY, events };
 }
 
 /** Árbitros asignables y nombre del asignado (el servidor solo da la lista a quien programa). */

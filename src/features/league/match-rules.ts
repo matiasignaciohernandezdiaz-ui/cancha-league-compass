@@ -10,6 +10,11 @@ const withScore: MatchStatus[] = ["en-vivo", "descanso", "finalizado", "suspendi
 export const pendingStatuses: MatchStatus[] = ["programado", "en-vivo", "descanso", "suspendido"];
 
 /** Marcador a partir de los eventos (un autogol suma al rival). */
+/** Estados que el servidor considera historial al eliminar un partido. */
+export const startedStatuses: MatchStatus[] = ["en-vivo", "descanso", "finalizado"];
+/** Ídem al eliminar su equipo o su torneo. */
+export const historyStatuses: MatchStatus[] = [...startedStatuses, "suspendido"];
+
 export function scoreFromEvents(match: Match, events: MatchEvent[]) {
   let home = 0,
     away = 0;

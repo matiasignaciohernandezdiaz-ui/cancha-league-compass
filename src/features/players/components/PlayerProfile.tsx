@@ -19,10 +19,11 @@ import { TeamCrest } from "@/components/common/TeamCrest";
 import { MatchRow } from "@/components/dashboard/MatchRow";
 import { useLeague } from "@/features/league/store";
 import { playerEvents, statsOf } from "@/features/league/selectors";
-import { eventTypeLabel } from "@/features/league/match-rules";
+import { eventTypeLabel, historyStatuses } from "@/features/league/match-rules";
 import {
   ALL_SCOPE,
   isBusy,
+  useEventsOf,
   useSanctionRecords,
   useStatsData,
   useVisibleFines,
@@ -50,7 +51,7 @@ import { useCan, useVisibleMatches } from "@/features/auth/useCan";
 
 // Misma composición que el perfil de equipo (TeamProfile).
 export function PlayerProfile({ playerId }: { playerId: string }) {
-  const { players, events, getTeam } = useLeague();
+  const { players, getTeam } = useLeague();
   const matches = useVisibleMatches();
   const navigate = useNavigate();
   const canDo = useCan();
@@ -58,6 +59,13 @@ export function PlayerProfile({ playerId }: { playerId: string }) {
   const sanctionData = useSanctionRecords(ALL_SCOPE, playerId);
   const fineData = useVisibleFines();
   const player = players.find((p) => p.id === playerId);
+  const history = matches
+    .filter((m) => m.homeSquad.includes(playerId) || m.awaySquad.includes(playerId))
+    .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))
+    .slice(0, 8);
+  const historyEvents = useEventsOf(
+    history.filter((m) => historyStatuses.includes(m.status)).map((m) => m.id),
+  );
   const [editOpen, setEditOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -79,11 +87,7 @@ export function PlayerProfile({ playerId }: { playerId: string }) {
   const showPersonal = canDo("personal.view", { teamId: player.teamId });
   const ok = !isBusy(statsData);
   const s = statsOf(statsData.players, player.id);
-  const myEvents = playerEvents(events, player.id);
-  const history = matches
-    .filter((m) => m.homeSquad.includes(player.id) || m.awaySquad.includes(player.id))
-    .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))
-    .slice(0, 8);
+  const myEvents = playerEvents(historyEvents.events, player.id);
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -235,6 +239,7 @@ export function PlayerProfile({ playerId }: { playerId: string }) {
             </p>
           ) : (
             <div className="space-y-3">
+              <ServerNotice state={historyEvents} />
               {history.map((m) => {
                 const own = myEvents.filter((e) => e.matchId === m.id);
                 return (

@@ -86,8 +86,13 @@ export function useActions() {
   ): Promise<Saved<T>> {
     const r = await run(areas, write);
     if (r.ok) return { ok: true, item: map(r.value) };
-    if (r.error instanceof ApiError && r.error.isValidation)
-      return { ok: false, errors: toFieldErrors<T>(r.error.problem) };
+    if (r.error instanceof ApiError && r.error.isValidation) {
+      const errors = toFieldErrors<T>(r.error.problem);
+      // Las imágenes no muestran su error junto al campo: va en el aviso.
+      const { crestUrl, photoUrl } = errors as { crestUrl?: string; photoUrl?: string };
+      const message = crestUrl ?? photoUrl;
+      return { ok: false, errors, ...(message ? { message } : {}) };
+    }
     return { ok: false, errors: {}, message: reason(r.error) };
   }
   async function done(
