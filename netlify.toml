@@ -1,0 +1,9 @@
+# Cabeceras de seguridad para los archivos estáticos que sirve Netlify (CSS, JS, imágenes).
+# Las páginas SSR reciben las mismas cabeceras desde src/lib/security-headers.ts, porque Netlify
+# no aplica estas reglas a las respuestas de funciones.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"

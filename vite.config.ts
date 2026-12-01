@@ -21,6 +21,8 @@ export default defineConfig({
   vite: {
     server: {
       proxy: devProxy(process.env),
+      // Archivos estáticos en desarrollo; las páginas reciben las suyas en src/server.ts.
+      headers: { "X-Content-Type-Options": "nosniff" },
       ...(process.env["CANCHAPRO_API_PROXY"] ? { host: "localhost" } : {}),
     },
   },
